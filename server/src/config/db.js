@@ -7,6 +7,7 @@ export const connectDatabase = async () => {
   try {
     mongoose.set("strictQuery", true);
     await mongoose.connect(env.mongodbUri, {
+      dbName: process.env.MONGODB_DB_NAME || "oryn-studio",
       serverSelectionTimeoutMS: 10000,
     });
     isConnected = true;

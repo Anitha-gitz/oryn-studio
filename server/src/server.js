@@ -42,11 +42,11 @@ app.use("/api/assets", assetRoutes);
 app.use(notFoundHandler);
 app.use(errorHandler);
 
-const startServer = async () => {
-  await connectDatabase();
+const startServer = () => {
   app.listen(env.port, "0.0.0.0", () => {
     console.log(`[ORYN API] Server running on http://0.0.0.0:${env.port}`);
   });
+  void connectDatabase();
 };
 
 startServer();
