@@ -19,6 +19,7 @@ import {
   Maximize2,
   Focus,
   Scan,
+  Crosshair,
 } from "lucide-react";
 import type { CameraPreset, LightingPreset, WallSide } from "../types/design.types";
 import { getDragPayload } from "../utils/dragPayload";
@@ -191,6 +192,7 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
     cameraPreset,
     setCameraPreset,
     triggerCameraReset,
+    recenterBuilding,
     triggerFitRoom,
     triggerZoomSelected,
     setLightingPreset,
@@ -563,6 +565,7 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
             <RoomMesh3D
               key={room.id}
               room={room}
+              allRooms={rooms}
               selectedElementIds={selectedElementIds}
               editingObjectId3D={editingObjectId3D}
               transformMode={transformMode}
@@ -738,6 +741,15 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
           }`}
         >
           <Eye size={12} />
+        </button>
+        <button
+          type="button"
+          onClick={recenterBuilding}
+          title="Re-center Building on Grid"
+          className="flex items-center gap-1 rounded px-2 py-1 text-[10px] font-medium text-[#f8be38] transition hover:bg-[#f8be38]/15"
+        >
+          <Crosshair size={13} />
+          <span className="hidden sm:inline">Re-center</span>
         </button>
         <button
           type="button"

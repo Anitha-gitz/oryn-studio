@@ -361,6 +361,7 @@ interface EditorState {
   setViewMode: (mode: ViewMode) => void;
   setCameraPreset: (preset: CameraPreset) => void;
   triggerCameraReset: () => void;
+  recenterBuilding: () => void;
   setTransformMode: (mode: "translate" | "rotate" | "scale") => void;
   setEditingObjectId3D: (id: string | null) => void;
   triggerZoomSelected: () => void;
@@ -394,6 +395,7 @@ interface EditorState {
       offset?: number;
       swing?: "inward" | "outward";
       frameColor?: string;
+      sharedWall?: boolean;
     }
   ) => void;
   deleteOpening: (id: string) => void;
@@ -490,6 +492,30 @@ export const useEditorStore = create<EditorState>()(
           cameraPreset: "perspective",
           cameraResetTrigger: state.cameraResetTrigger + 1,
         })),
+      recenterBuilding: () =>
+        set((state) => {
+          if (!state.rooms.length) {
+            return {
+              zoom: 1,
+              cameraPreset: "perspective",
+              cameraResetTrigger: state.cameraResetTrigger + 1,
+            };
+          }
+          const minX = Math.min(...state.rooms.map((r) => r.x));
+          const minY = Math.min(...state.rooms.map((r) => r.y));
+          const rooms = state.rooms.map((r) => ({
+            ...r,
+            x: Number((r.x - minX).toFixed(2)),
+            y: Number((r.y - minY).toFixed(2)),
+          }));
+          return {
+            rooms,
+            room: syncActiveRoom(rooms, state.activeRoomId),
+            zoom: 1,
+            cameraPreset: "perspective",
+            cameraResetTrigger: state.cameraResetTrigger + 1,
+          };
+        }),
       setTransformMode: (transformMode) => set({ transformMode }),
       setEditingObjectId3D: (editingObjectId3D) => set({ editingObjectId3D }),
       triggerZoomSelected: () =>

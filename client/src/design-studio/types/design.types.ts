@@ -113,6 +113,7 @@ export interface Door {
   offset: number;
   swing: "inward" | "outward";
   frameColor?: string;
+  sharedWall?: boolean;
 }
 
 export interface WindowOpening {
@@ -124,6 +125,7 @@ export interface WindowOpening {
   sillHeight: number;
   offset: number;
   frameColor?: string;
+  sharedWall?: boolean;
 }
 
 export interface Room {

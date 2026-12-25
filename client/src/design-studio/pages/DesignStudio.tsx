@@ -26,6 +26,7 @@ import {
   PanelLeftOpen,
   PanelRightClose,
   PanelRightOpen,
+  Crosshair,
 } from "lucide-react";
 import HelpGuideModal from "../components/HelpGuideModal";
 import { useEditorStore } from "../store/editorStore";
@@ -71,6 +72,7 @@ const DesignStudio = () => {
     deleteOpening,
     deleteCustomWall,
     loadProjectData,
+    recenterBuilding,
   } = useEditorStore();
 
   const [isEditingTitle, setIsEditingTitle] = useState(false);
@@ -518,6 +520,19 @@ const DesignStudio = () => {
             className="rounded-md p-1.5 hover:bg-white/10 hover:text-white disabled:opacity-30"
           >
             <Redo2 size={15} />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              recenterBuilding();
+              notify("Building re-centered on grid");
+            }}
+            title="Re-center Building & Camera if lost on grid"
+            className="hidden items-center gap-1.5 rounded-md border border-[#f8be38]/35 bg-[#f8be38]/10 px-2.5 py-1.5 text-xs font-medium text-[#f8be38] transition hover:bg-[#f8be38]/20 sm:inline-flex"
+          >
+            <Crosshair size={13} />
+            <span>Re-center</span>
           </button>
 
           <div className="mx-1 hidden h-5 w-px bg-white/15 sm:block" />

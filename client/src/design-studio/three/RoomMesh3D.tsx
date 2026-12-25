@@ -6,6 +6,7 @@ import { FurnitureModel3D } from "./FurnitureModel3D";
 
 interface RoomMesh3DProps {
   room: Room;
+  allRooms?: Room[];
   selectedElementIds: string[];
   editingObjectId3D?: string | null;
   transformMode?: "translate" | "rotate" | "scale";
@@ -36,6 +37,7 @@ interface WallPiece {
 
 export function RoomMesh3D({
   room,
+  allRooms = [],
   selectedElementIds,
   editingObjectId3D = null,
   transformMode = "translate",
@@ -79,6 +81,74 @@ export function RoomMesh3D({
     const wallLength =
       side === "north" || side === "south" ? room.width : room.height;
 
+    const mergedOpenings = showOpenings
+      ? allRooms
+          .filter((other) => other.id !== room.id)
+          .flatMap((other) => {
+            const matches: {
+              id: string;
+              offset: number;
+              width: number;
+              bottom: number;
+              top: number;
+            }[] = [];
+            const opposite: Record<WallSide, WallSide> = {
+              north: "south",
+              south: "north",
+              east: "west",
+              west: "east",
+            };
+            const targetWall = opposite[side];
+            const tol = 0.85;
+
+            const isTouching =
+              (side === "east" &&
+                Math.abs(room.x + room.width - other.x) <= tol) ||
+              (side === "west" &&
+                Math.abs(room.x - (other.x + other.width)) <= tol) ||
+              (side === "south" &&
+                Math.abs(room.y + room.height - other.y) <= tol) ||
+              (side === "north" &&
+                Math.abs(room.y - (other.y + other.height)) <= tol);
+
+            if (!isTouching) return matches;
+
+            const axisDiff =
+              side === "north" || side === "south"
+                ? other.x - room.x
+                : other.y - room.y;
+
+            other.doors
+              .filter((d) => d.wall === targetWall && d.sharedWall !== false)
+              .forEach((d) => {
+                matches.push({
+                  id: `merged-${d.id}`,
+                  offset: d.offset + axisDiff,
+                  width: d.width,
+                  bottom: 0,
+                  top: Math.min(wallH, d.height || 7),
+                });
+              });
+
+            other.windows
+              .filter((w) => w.wall === targetWall && w.sharedWall !== false)
+              .forEach((w) => {
+                matches.push({
+                  id: `merged-${w.id}`,
+                  offset: w.offset + axisDiff,
+                  width: w.width,
+                  bottom: Math.min(wallH - 1, w.sillHeight ?? 2.8),
+                  top: Math.min(
+                    wallH,
+                    (w.sillHeight ?? 2.8) + (w.height || 4.5)
+                  ),
+                });
+              });
+
+            return matches;
+          })
+      : [];
+
     const openings = showOpenings
       ? [
           ...room.doors.map((d) => ({
@@ -95,6 +165,7 @@ export function RoomMesh3D({
             bottom: Math.min(wallH - 1, w.sillHeight ?? 2.8),
             top: Math.min(wallH, (w.sillHeight ?? 2.8) + (w.height || 4.5)),
           })),
+          ...mergedOpenings,
         ].sort((a, b) => a.offset - b.offset)
       : [];
 

@@ -487,6 +487,20 @@ const PropertiesPanel = () => {
               </div>
             )}
 
+            <label className="flex cursor-pointer items-center justify-between rounded-md border border-white/12 bg-white/[0.03] px-3 py-2 text-xs text-white/85">
+              <span>Pass-through on merged wall</span>
+              <input
+                type="checkbox"
+                checked={(selectedDoor ?? selectedWindow)!.sharedWall !== false}
+                onChange={(e) =>
+                  updateOpening((selectedDoor ?? selectedWindow)!.id, {
+                    sharedWall: e.target.checked,
+                  })
+                }
+                className="h-4 w-4 accent-[#f8be38]"
+              />
+            </label>
+
             <button
               type="button"
               onClick={() => deleteOpening((selectedDoor ?? selectedWindow)!.id)}
