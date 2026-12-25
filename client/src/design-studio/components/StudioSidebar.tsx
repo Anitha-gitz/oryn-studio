@@ -10,7 +10,19 @@ import {
   Trash2,
   Upload,
   Check,
+  DoorOpen,
+  AppWindow,
+  GripVertical,
+  Bed,
+  UtensilsCrossed,
+  Bath,
+  Lamp,
+  Flower2,
+  Box,
+  ChefHat,
 } from "lucide-react";
+import { setDragPayload } from "../utils/dragPayload";
+import HelpTip from "./HelpTip";
 import { useEditorStore } from "../store/editorStore";
 import {
   FURNITURE_CATALOG,
@@ -276,11 +288,39 @@ const StudioSidebar = () => {
               </button>
             </div>
 
-            {/* Doors & Windows */}
+            {/* Draggable Doors & Windows Quick Palette */}
             <div className="border-t border-white/10 pt-3">
-              <p className="mb-2 text-[9px] font-semibold tracking-[0.16em] text-[#BFD8EF] uppercase">
-                Doors & Windows
-              </p>
+              <div className="mb-2 flex items-center justify-between">
+                <p className="text-[9px] font-semibold tracking-[0.16em] text-[#BFD8EF] uppercase">
+                  Drag Openings to Wall
+                </p>
+                <HelpTip
+                  title="Doors & Windows"
+                  description="Drag a door or window directly onto any wall in 2D or 3D, or use the controls below."
+                />
+              </div>
+              <div className="mb-3 grid grid-cols-2 gap-1.5">
+                <div
+                  draggable
+                  onDragStart={(e) =>
+                    setDragPayload(e, { kind: "opening", openingType: "door", width: 3.2 })
+                  }
+                  className="flex cursor-grab items-center justify-center gap-1.5 rounded border border-[#ad084d]/60 bg-[#860239]/25 py-2 text-[10px] text-[#DCEBFA] transition hover:border-[#f8be38] active:cursor-grabbing"
+                >
+                  <DoorOpen size={13} className="text-[#f8be38]" />
+                  <span>Door</span>
+                </div>
+                <div
+                  draggable
+                  onDragStart={(e) =>
+                    setDragPayload(e, { kind: "opening", openingType: "window", width: 4.5 })
+                  }
+                  className="flex cursor-grab items-center justify-center gap-1.5 rounded border border-[#67b3ff]/50 bg-[#67b3ff]/10 py-2 text-[10px] text-[#DCEBFA] transition hover:border-[#f8be38] active:cursor-grabbing"
+                >
+                  <AppWindow size={13} className="text-[#67b3ff]" />
+                  <span>Window</span>
+                </div>
+              </div>
               <OpeningControls />
             </div>
           </div>
@@ -330,33 +370,59 @@ const StudioSidebar = () => {
               ))}
             </div>
 
-            {/* Catalog Items */}
-            <div className="space-y-1.5">
-              {filteredFurniture.map((item) => (
-                <button
-                  key={item.assetKey}
-                  type="button"
-                  onClick={() => addFurnitureFromCatalog(item)}
-                  className="group flex w-full items-center gap-2.5 rounded border border-white/[0.07] bg-white/[0.025] p-2 text-left transition hover:border-[#f8be38]/60 hover:bg-[#860239]/15"
-                >
-                  <span
-                    className="h-7 w-7 shrink-0 rounded border border-white/15"
-                    style={{ backgroundColor: item.defaultColor }}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[11px] font-medium text-white/90 group-hover:text-white">
+            {/* Visual Draggable Thumbnail Grid */}
+            <div className="grid grid-cols-2 gap-1.5">
+              {filteredFurniture.map((item) => {
+                const CatIcon =
+                  item.category === "bedroom"
+                    ? Bed
+                    : item.category === "kitchen"
+                      ? ChefHat
+                      : item.category === "bathroom"
+                        ? Bath
+                        : item.category === "dining"
+                          ? UtensilsCrossed
+                          : item.category === "lighting"
+                            ? Lamp
+                            : item.category === "decor"
+                              ? Flower2
+                              : item.category === "storage"
+                                ? Box
+                                : Armchair;
+                return (
+                  <button
+                    key={item.assetKey}
+                    type="button"
+                    draggable
+                    onDragStart={(e) =>
+                      setDragPayload(e, { kind: "furniture", item })
+                    }
+                    onClick={() => addFurnitureFromCatalog(item)}
+                    title={`${item.name} (${item.width}×${item.depth}×${item.height} ft) — Drag into 2D/3D or click to add`}
+                    className="group relative flex cursor-grab flex-col items-center rounded-lg border border-white/[0.08] bg-white/[0.03] p-2 text-center transition hover:border-[#f8be38]/70 hover:bg-[#860239]/18 active:cursor-grabbing"
+                  >
+                    <GripVertical
+                      size={10}
+                      className="absolute top-1.5 right-1 text-white/20 group-hover:text-[#f8be38]"
+                    />
+                    <div
+                      className="mb-1.5 flex h-10 w-full items-center justify-center rounded border border-white/15"
+                      style={{ backgroundColor: `${item.defaultColor}33` }}
+                    >
+                      <CatIcon
+                        size={18}
+                        style={{ color: item.defaultColor }}
+                      />
+                    </div>
+                    <p className="w-full truncate text-[10px] font-medium text-white/90">
                       {item.name}
                     </p>
-                    <p className="text-[9px] text-white/40">
-                      {item.width} × {item.depth} × {item.height} ft
+                    <p className="text-[8px] text-white/40">
+                      {item.width}×{item.depth} ft
                     </p>
-                  </div>
-                  <Plus
-                    size={13}
-                    className="shrink-0 text-white/35 transition group-hover:text-[#f8be38]"
-                  />
-                </button>
-              ))}
+                  </button>
+                );
+              })}
             </div>
 
             {/* Custom GLB/GLTF Upload */}
@@ -443,10 +509,15 @@ const StudioSidebar = () => {
                 <button
                   key={mat.id}
                   type="button"
+                  draggable
+                  onDragStart={(e) =>
+                    setDragPayload(e, { kind: "material", material: mat })
+                  }
+                  title={`Drag onto 2D/3D canvas or click to apply ${mat.name}`}
                   onClick={() =>
                     applyMaterial(mat.id, mat.color, mat.roughness, mat.metalness)
                   }
-                  className="group overflow-hidden rounded border border-white/10 bg-white/[0.03] text-left transition hover:border-[#f8be38]"
+                  className="group cursor-grab overflow-hidden rounded border border-white/10 bg-white/[0.03] text-left transition hover:border-[#f8be38] active:cursor-grabbing"
                 >
                   <div
                     className="h-10 w-full border-b border-white/10"

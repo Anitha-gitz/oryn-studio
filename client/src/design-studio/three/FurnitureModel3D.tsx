@@ -1,5 +1,6 @@
-import { Suspense, useMemo } from "react";
-import { useGLTF } from "@react-three/drei";
+import { Suspense, useMemo, useRef } from "react";
+import { TransformControls, useGLTF } from "@react-three/drei";
+import type * as THREE from "three";
 import type { FurnitureItem } from "../types/design.types";
 import { getMaterialById } from "../data/materialLibrary";
 import { getProceduralTexture } from "../utils/textures";
@@ -9,7 +10,15 @@ interface FurnitureModel3DProps {
   roomOriginX: number;
   roomOriginZ: number;
   isSelected: boolean;
+  isEditing?: boolean;
+  transformMode?: "translate" | "rotate" | "scale";
   onSelect: (id: string, additive?: boolean) => void;
+  onDoubleClick?: (id: string) => void;
+  onCommitTransform?: (
+    id: string,
+    updates: Partial<Omit<FurnitureItem, "id">>
+  ) => void;
+  onDraggingChange?: (dragging: boolean) => void;
   textureScale: number;
   textureRotation: number;
 }
@@ -32,10 +41,16 @@ export function FurnitureModel3D({
   roomOriginX,
   roomOriginZ,
   isSelected,
+  isEditing = false,
+  transformMode = "translate",
   onSelect,
+  onDoubleClick,
+  onCommitTransform,
+  onDraggingChange,
   textureScale,
   textureRotation,
 }: FurnitureModel3DProps) {
+  const groupRef = useRef<THREE.Group | null>(null);
   const materialPreset = getMaterialById(item.materialId);
   const map = useMemo(
     () =>
@@ -391,22 +406,67 @@ export function FurnitureModel3D({
     }
   };
 
+  const commitTransformFromRef = () => {
+    const grp = groupRef.current;
+    if (!grp || !onCommitTransform) return;
+
+    const newW = Math.max(0.4, Number((w * Math.abs(grp.scale.x)).toFixed(2)));
+    const newH = Math.max(0.1, Number((h * Math.abs(grp.scale.y)).toFixed(2)));
+    const newD = Math.max(0.4, Number((d * Math.abs(grp.scale.z)).toFixed(2)));
+    const newX = Number((grp.position.x - roomOriginX - newW / 2).toFixed(2));
+    const newY = Number((grp.position.z - roomOriginZ - newD / 2).toFixed(2));
+    const newZ = Math.max(0, Number(grp.position.y.toFixed(2)));
+    const deg = Number((((-grp.rotation.y * 180) / Math.PI) % 360 + 360) % 360);
+
+    // Reset local scale back to 1 because dimensions are persisted on the item itself
+    grp.scale.set(1, 1, 1);
+
+    onCommitTransform(item.id, {
+      x: newX,
+      y: newY,
+      z: newZ,
+      width: newW,
+      height: newD,
+      elevationHeight: newH,
+      rotation: Math.round(deg),
+    });
+  };
+
   return (
-    <group
-      position={[cx, cy, cz]}
-      rotation={[0, rotY, 0]}
-      onClick={(event) => {
-        event.stopPropagation();
-        onSelect(item.id, event.shiftKey);
-      }}
-    >
-      {renderShape()}
-      {isSelected && (
-        <mesh position={[0, 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[Math.max(w, d) * 0.56, Math.max(w, d) * 0.61, 32]} />
-          <meshBasicMaterial color="#f8be38" />
-        </mesh>
+    <>
+      <group
+        ref={groupRef}
+        position={[cx, cy, cz]}
+        rotation={[0, rotY, 0]}
+        onClick={(event) => {
+          event.stopPropagation();
+          onSelect(item.id, event.shiftKey);
+        }}
+        onDoubleClick={(event) => {
+          event.stopPropagation();
+          onDoubleClick?.(item.id);
+        }}
+      >
+        {renderShape()}
+        {isSelected && (
+          <mesh position={[0, 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[Math.max(w, d) * 0.56, Math.max(w, d) * 0.62, 32]} />
+            <meshBasicMaterial color={isEditing ? "#67b3ff" : "#f8be38"} />
+          </mesh>
+        )}
+      </group>
+
+      {isEditing && !item.locked && groupRef.current && (
+        <TransformControls
+          object={groupRef.current}
+          mode={transformMode}
+          onMouseDown={() => onDraggingChange?.(true)}
+          onMouseUp={() => {
+            onDraggingChange?.(false);
+            commitTransformFromRef();
+          }}
+        />
       )}
-    </group>
+    </>
   );
 }

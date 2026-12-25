@@ -17,6 +17,7 @@ import {
 import { useEditorStore } from "../store/editorStore";
 import { formatArea, formatLength } from "../utils/units";
 import { MATERIAL_LIBRARY } from "../data/materialLibrary";
+import CustomColorPicker from "./CustomColorPicker";
 
 const wallColors = [
   "#E9E3DB",
@@ -295,19 +296,13 @@ const PropertiesPanel = () => {
               <p className="text-[9px] font-semibold tracking-wider text-[#BFD8EF] uppercase">
                 Material Finish
               </p>
-              <div className="flex items-center gap-2">
-                <input
-                  type="color"
-                  value={selectedFurniture.color}
-                  onChange={(e) =>
-                    updateFurniture(selectedFurniture.id, { color: e.target.value })
-                  }
-                  className="h-7 w-9 cursor-pointer rounded bg-transparent"
-                />
-                <span className="text-[10px] text-white/60">
-                  {selectedFurniture.color.toUpperCase()}
-                </span>
-              </div>
+              <CustomColorPicker
+                label="Custom Color"
+                color={selectedFurniture.color}
+                onChange={(hex) =>
+                  updateFurniture(selectedFurniture.id, { color: hex })
+                }
+              />
               <select
                 value={selectedFurniture.materialId}
                 onChange={(e) => {
@@ -569,13 +564,17 @@ const PropertiesPanel = () => {
                   Wall Finish
                 </span>
               </div>
+              <CustomColorPicker
+                color={room.wallColor}
+                onChange={(hex) => updateRoom({ wallColor: hex })}
+              />
               <div className="grid grid-cols-4 gap-1.5">
                 {wallColors.map((c) => (
                   <button
                     key={c}
                     type="button"
                     onClick={() => updateRoom({ wallColor: c })}
-                    className={`h-6 rounded border-2 ${
+                    className={`h-5 rounded border-2 ${
                       room.wallColor === c ? "border-[#f8be38]" : "border-white/15"
                     }`}
                     style={{ backgroundColor: c }}
@@ -604,19 +603,28 @@ const PropertiesPanel = () => {
               <span className="text-[10px] font-semibold uppercase tracking-wider text-[#BFD8EF]">
                 Floor Finish
               </span>
+              <CustomColorPicker
+                color={room.floorColor}
+                onChange={(hex) => updateRoom({ floorColor: hex })}
+              />
               <div className="grid grid-cols-4 gap-1.5">
                 {floorColors.map((c) => (
                   <button
                     key={c}
                     type="button"
                     onClick={() => updateRoom({ floorColor: c })}
-                    className={`h-6 rounded border-2 ${
+                    className={`h-5 rounded border-2 ${
                       room.floorColor === c ? "border-[#f8be38]" : "border-white/15"
                     }`}
                     style={{ backgroundColor: c }}
                   />
                 ))}
               </div>
+              <CustomColorPicker
+                label="Ceiling Color"
+                color={room.ceilingColor || "#F8F7F5"}
+                onChange={(hex) => updateRoom({ ceilingColor: hex })}
+              />
             </div>
 
             {rooms.length > 1 && (

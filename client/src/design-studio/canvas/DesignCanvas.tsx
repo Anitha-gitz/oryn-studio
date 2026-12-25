@@ -7,6 +7,7 @@ import {
   type FurnitureItem,
 } from "../store/editorStore";
 import { formatArea, formatLength, snapValue } from "../utils/units";
+import { getDragPayload } from "../utils/dragPayload";
 
 interface DesignCanvasProps {
   stageRef?: React.RefObject<Konva.Stage | null>;
@@ -33,14 +34,88 @@ const DesignCanvas = ({ stageRef }: DesignCanvasProps) => {
     updateFurniture,
     addCustomWall,
     addAnnotation,
+    addFurniture,
+    addDoor,
+    addWindow,
+    updateRoom,
+    selectedElementId,
     setZoom,
   } = useEditorStore();
 
   const localStageRef = useRef<Konva.Stage | null>(null);
   const effectiveStageRef = stageRef ?? localStageRef;
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const [isDragOver, setIsDragOver] = useState(false);
 
   const [draftStart, setDraftStart] = useState<{ x: number; y: number } | null>(null);
   const [draftCursor, setDraftCursor] = useState<{ x: number; y: number } | null>(null);
+
+  const handleDrop2D = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDragOver(false);
+    const payload = getDragPayload(e);
+    const activeRoom = rooms[0];
+    if (!payload || !activeRoom || !effectiveStageRef.current) return;
+
+    const stageBox = effectiveStageRef.current.container().getBoundingClientRect();
+    const px = (e.clientX - stageBox.left) / zoom;
+    const py = (e.clientY - stageBox.top) / zoom;
+    const ft = toFeetCoords(px, py);
+
+    if (payload.kind === "furniture") {
+      const item = payload.item;
+      addFurniture({
+        assetKey: item.assetKey,
+        name: item.name,
+        category: item.category,
+        x: Math.max(0.2, Math.min(activeRoom.width - item.width - 0.2, Number((ft.x - activeRoom.x - item.width / 2).toFixed(2)))),
+        y: Math.max(0.2, Math.min(activeRoom.height - item.depth - 0.2, Number((ft.y - activeRoom.y - item.depth / 2).toFixed(2)))),
+        z: item.shape === "chandelier" ? activeRoom.ceilingHeight - item.height - 0.5 : 0,
+        width: item.width,
+        height: item.depth,
+        elevationHeight: item.height,
+        rotation: 0,
+        color: item.defaultColor,
+        materialId: item.defaultMaterialId,
+        roughness: item.roughness,
+        metalness: item.metalness,
+        shape: item.shape,
+        modelUrl: item.modelUrl,
+      });
+    } else if (payload.kind === "material") {
+      const m = payload.material;
+      const isFurnSelected =
+        selectedElementId && activeRoom.furniture.some((f) => f.id === selectedElementId);
+      if (isFurnSelected && selectedElementId) {
+        updateFurniture(selectedElementId, {
+          materialId: m.id,
+          color: m.color,
+          roughness: m.roughness,
+          metalness: m.metalness,
+        });
+      } else {
+        updateRoom({ floorMaterialId: m.id, floorColor: m.color }, activeRoom.id);
+      }
+    } else if (payload.kind === "opening") {
+      const lx = ft.x - activeRoom.x;
+      const ly = ft.y - activeRoom.y;
+      const dists: { wall: WallSide; d: number; off: number }[] = [
+        { wall: "north", d: Math.abs(ly), off: lx },
+        { wall: "south", d: Math.abs(activeRoom.height - ly), off: lx },
+        { wall: "west", d: Math.abs(lx), off: ly },
+        { wall: "east", d: Math.abs(activeRoom.width - lx), off: ly },
+      ];
+      dists.sort((a, b) => a.d - b.d);
+      const nearest = dists[0];
+      const maxLen = nearest.wall === "north" || nearest.wall === "south" ? activeRoom.width : activeRoom.height;
+      const offset = Math.max(0, Math.min(maxLen - payload.width, Number((nearest.off - payload.width / 2).toFixed(2))));
+      if (payload.openingType === "door") {
+        addDoor({ wall: nearest.wall, width: payload.width, offset, swing: "inward" });
+      } else {
+        addWindow({ wall: nearest.wall, width: payload.width, offset });
+      }
+    }
+  };
 
   const toFeetCoords = (px: number, py: number) => ({
     x: snapValue((px - ORIGIN_X) / SCALE, settings.gridSize, settings.snapToGrid),
@@ -245,7 +320,18 @@ const DesignCanvas = ({ stageRef }: DesignCanvasProps) => {
   };
 
   return (
-    <div className="relative h-full w-full overflow-auto bg-[#2a2126]">
+    <div
+      ref={wrapRef}
+      onDragOver={(e) => {
+        e.preventDefault();
+        setIsDragOver(true);
+      }}
+      onDragLeave={() => setIsDragOver(false)}
+      onDrop={handleDrop2D}
+      className={`relative h-full w-full overflow-auto bg-[#2a2126] transition ${
+        isDragOver ? "ring-2 ring-inset ring-[#f8be38]" : ""
+      }`}
+    >
       {/* Subtle Top-Left 2D HUD */}
       <div className="pointer-events-none absolute top-3 left-3 z-10 flex items-center gap-2 rounded-md border border-white/10 bg-[#21151B]/85 px-2.5 py-1.5 backdrop-blur-md">
         <span className="h-2 w-2 rounded-full bg-[#67b3ff]" />

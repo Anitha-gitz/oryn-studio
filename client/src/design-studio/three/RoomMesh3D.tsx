@@ -7,7 +7,12 @@ import { FurnitureModel3D } from "./FurnitureModel3D";
 interface RoomMesh3DProps {
   room: Room;
   selectedElementIds: string[];
+  editingObjectId3D?: string | null;
+  transformMode?: "translate" | "rotate" | "scale";
   onSelect: (id: string, additive?: boolean) => void;
+  onDoubleClickFurniture?: (id: string) => void;
+  onCommitFurnitureTransform?: (id: string, updates: Record<string, unknown>) => void;
+  onDraggingChange?: (dragging: boolean) => void;
   showCeiling: boolean;
   showOpenings: boolean;
   showFurniture: boolean;
@@ -25,7 +30,12 @@ interface WallPiece {
 export function RoomMesh3D({
   room,
   selectedElementIds,
+  editingObjectId3D = null,
+  transformMode = "translate",
   onSelect,
+  onDoubleClickFurniture,
+  onCommitFurnitureTransform,
+  onDraggingChange,
   showCeiling,
   showOpenings,
   showFurniture,
@@ -343,7 +353,14 @@ export function RoomMesh3D({
             roomOriginX={rx}
             roomOriginZ={rz}
             isSelected={selectedElementIds.includes(item.id)}
+            isEditing={editingObjectId3D === item.id}
+            transformMode={transformMode}
             onSelect={onSelect}
+            onDoubleClick={onDoubleClickFurniture}
+            onCommitTransform={(id, updates) =>
+              onCommitFurnitureTransform?.(id, updates)
+            }
+            onDraggingChange={onDraggingChange}
             textureScale={textureScale}
             textureRotation={textureRotation}
           />

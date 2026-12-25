@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { ContactShadows, Grid, OrbitControls } from "@react-three/drei";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
@@ -14,8 +14,14 @@ import {
   Moon,
   Sunset,
   CloudSun,
+  Move3D,
+  RotateCw,
+  Maximize2,
+  Focus,
+  Scan,
 } from "lucide-react";
-import type { CameraPreset, LightingPreset } from "../types/design.types";
+import type { CameraPreset, LightingPreset, WallSide } from "../types/design.types";
+import { getDragPayload } from "../utils/dragPayload";
 
 interface Scene3DProps {
   canvasRef?: React.RefObject<HTMLCanvasElement | null>;
@@ -24,15 +30,27 @@ interface Scene3DProps {
 function CameraController({
   center,
   size,
+  gizmoDragging,
+  cameraRefOut,
 }: {
   center: [number, number, number];
   size: number;
+  gizmoDragging: boolean;
+  cameraRefOut: React.MutableRefObject<THREE.Camera | null>;
 }) {
   const { camera } = useThree();
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
   const cameraPreset = useEditorStore((s) => s.cameraPreset);
   const resetTrigger = useEditorStore((s) => s.cameraResetTrigger);
+  const fitRoomTrigger = useEditorStore((s) => s.fitRoomTrigger);
+  const zoomSelectedTrigger = useEditorStore((s) => s.zoomSelectedTrigger);
+  const selectedElementId = useEditorStore((s) => s.selectedElementId);
+  const rooms = useEditorStore((s) => s.rooms);
   const keysRef = useRef<Record<string, boolean>>({});
+
+  useEffect(() => {
+    cameraRefOut.current = camera;
+  }, [camera, cameraRefOut]);
 
   useEffect(() => {
     const onDown = (e: KeyboardEvent) => {
@@ -71,7 +89,35 @@ function CameraController({
       controls?.target.set(cx, 2.5, cz);
     }
     controls?.update();
-  }, [cameraPreset, resetTrigger, center, size, camera]);
+  }, [cameraPreset, resetTrigger, fitRoomTrigger, center, size, camera]);
+
+  // Zoom to selected furniture/room
+  useEffect(() => {
+    if (!zoomSelectedTrigger || !selectedElementId) return;
+    const controls = controlsRef.current;
+    for (const r of rooms) {
+      const f = r.furniture.find((item) => item.id === selectedElementId);
+      if (f) {
+        const tx = r.x + f.x + f.width / 2;
+        const tz = r.y + f.y + f.height / 2;
+        const ty = f.z + f.elevationHeight / 2;
+        const d = Math.max(6, Math.max(f.width, f.height, f.elevationHeight) * 2.2);
+        camera.position.set(tx + d, ty + d * 0.7, tz + d);
+        controls?.target.set(tx, ty, tz);
+        controls?.update();
+        return;
+      }
+      if (r.id === selectedElementId) {
+        const tx = r.x + r.width / 2;
+        const tz = r.y + r.height / 2;
+        const d = Math.max(16, Math.max(r.width, r.height) * 1.25);
+        camera.position.set(tx + d * 0.75, d * 0.65, tz + d * 0.75);
+        controls?.target.set(tx, 2, tz);
+        controls?.update();
+        return;
+      }
+    }
+  }, [zoomSelectedTrigger]);
 
   // First-person WASD walkthrough movement
   useFrame((_, delta) => {
@@ -103,6 +149,7 @@ function CameraController({
     <OrbitControls
       ref={controlsRef}
       makeDefault
+      enabled={!gizmoDragging}
       enableDamping
       dampingFactor={0.07}
       maxPolarAngle={cameraPreset === "walkthrough" ? Math.PI * 0.75 : Math.PI * 0.495}
@@ -113,18 +160,58 @@ function CameraController({
 }
 
 export function Scene3D({ canvasRef }: Scene3DProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const cameraRef = useRef<THREE.Camera | null>(null);
+  const [gizmoDragging, setGizmoDragging] = useState(false);
+  const [isDragOver, setIsDragOver] = useState(false);
+
   const {
     rooms,
+    room: activeRoom,
     customWalls,
+    selectedElementId,
     selectedElementIds,
+    editingObjectId3D,
+    transformMode,
+    setTransformMode,
+    setEditingObjectId3D,
     setSelectedElement,
+    updateFurniture,
+    updateRoom,
+    addFurniture,
+    addDoor,
+    addWindow,
     settings,
     cameraPreset,
     setCameraPreset,
     triggerCameraReset,
+    triggerFitRoom,
+    triggerZoomSelected,
     setLightingPreset,
     updateSettings,
   } = useEditorStore();
+
+  // Keyboard shortcuts for 3D transform gizmos
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT")
+      ) {
+        return;
+      }
+      const k = e.key.toLowerCase();
+      if (k === "g") setTransformMode("translate");
+      else if (k === "r") setTransformMode("rotate");
+      else if (k === "s") setTransformMode("scale");
+      else if (k === "escape") setEditingObjectId3D(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [setTransformMode, setEditingObjectId3D]);
 
   const bounds = useMemo(() => {
     if (!rooms.length) {
@@ -145,6 +232,108 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
       size: Math.max(maxX - minX, maxZ - minZ, 12),
     };
   }, [rooms]);
+
+  // Raycast HTML5 drop point onto the ground plane (y = 0)
+  const handleDrop3D = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDragOver(false);
+    const payload = getDragPayload(e);
+    if (!payload || !activeRoom) return;
+
+    let dropX = activeRoom.x + activeRoom.width / 2;
+    let dropZ = activeRoom.y + activeRoom.height / 2;
+
+    if (cameraRef.current && containerRef.current) {
+      const rect = containerRef.current.getBoundingClientRect();
+      const ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      const ndcY = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      const raycaster = new THREE.Raycaster();
+      raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), cameraRef.current);
+      const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+      const hit = new THREE.Vector3();
+      if (raycaster.ray.intersectPlane(plane, hit)) {
+        dropX = hit.x;
+        dropZ = hit.z;
+      }
+    }
+
+    if (payload.kind === "furniture") {
+      const item = payload.item;
+      const localX = Math.max(
+        0.2,
+        Math.min(activeRoom.width - item.width - 0.2, dropX - activeRoom.x - item.width / 2)
+      );
+      const localY = Math.max(
+        0.2,
+        Math.min(activeRoom.height - item.depth - 0.2, dropZ - activeRoom.y - item.depth / 2)
+      );
+      addFurniture({
+        assetKey: item.assetKey,
+        name: item.name,
+        category: item.category,
+        x: Number(localX.toFixed(2)),
+        y: Number(localY.toFixed(2)),
+        z: item.shape === "chandelier" ? activeRoom.ceilingHeight - item.height - 0.5 : 0,
+        width: item.width,
+        height: item.depth,
+        elevationHeight: item.height,
+        rotation: 0,
+        color: item.defaultColor,
+        materialId: item.defaultMaterialId,
+        roughness: item.roughness,
+        metalness: item.metalness,
+        shape: item.shape,
+        modelUrl: item.modelUrl,
+      });
+    } else if (payload.kind === "material") {
+      const m = payload.material;
+      const isFurnSelected =
+        selectedElementId && activeRoom.furniture.some((f) => f.id === selectedElementId);
+      if (isFurnSelected && selectedElementId) {
+        updateFurniture(selectedElementId, {
+          materialId: m.id,
+          color: m.color,
+          roughness: m.roughness,
+          metalness: m.metalness,
+        });
+      } else {
+        updateRoom({ floorMaterialId: m.id, floorColor: m.color }, activeRoom.id);
+      }
+    } else if (payload.kind === "opening") {
+      const lx = dropX - activeRoom.x;
+      const lz = dropZ - activeRoom.y;
+      const dists: { wall: WallSide; d: number; off: number }[] = [
+        { wall: "north", d: Math.abs(lz), off: lx },
+        { wall: "south", d: Math.abs(activeRoom.height - lz), off: lx },
+        { wall: "west", d: Math.abs(lx), off: lz },
+        { wall: "east", d: Math.abs(activeRoom.width - lx), off: lz },
+      ];
+      dists.sort((a, b) => a.d - b.d);
+      const nearest = dists[0];
+      const maxLen =
+        nearest.wall === "north" || nearest.wall === "south"
+          ? activeRoom.width
+          : activeRoom.height;
+      const clampedOffset = Math.max(
+        0,
+        Math.min(maxLen - payload.width, Number((nearest.off - payload.width / 2).toFixed(2)))
+      );
+      if (payload.openingType === "door") {
+        addDoor({
+          wall: nearest.wall,
+          width: payload.width,
+          offset: clampedOffset,
+          swing: "inward",
+        });
+      } else {
+        addWindow({
+          wall: nearest.wall,
+          width: payload.width,
+          offset: clampedOffset,
+        });
+      }
+    }
+  };
 
   const bgColor =
     settings.lightingPreset === "night"
@@ -171,7 +360,18 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
   ];
 
   return (
-    <div className="relative h-full w-full select-none bg-[#21151B]">
+    <div
+      ref={containerRef}
+      onDragOver={(e) => {
+        e.preventDefault();
+        setIsDragOver(true);
+      }}
+      onDragLeave={() => setIsDragOver(false)}
+      onDrop={handleDrop3D}
+      className={`relative h-full w-full select-none bg-[#21151B] transition ${
+        isDragOver ? "ring-2 ring-inset ring-[#f8be38]" : ""
+      }`}
+    >
       <Canvas
         shadows
         dpr={[1, 2]}
@@ -183,12 +383,14 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
               gl.domElement;
           }
         }}
-        onPointerMissed={() => setSelectedElement(null)}
+        onPointerMissed={() => {
+          setSelectedElement(null);
+          setEditingObjectId3D(null);
+        }}
       >
         <color attach="background" args={[bgColor]} />
         <fog attach="fog" args={[bgColor, 48, 120]} />
 
-        {/* Ambient & Natural Lighting */}
         <hemisphereLight
           args={[
             settings.lightingPreset === "night" ? "#4e5d82" : "#dcebfa",
@@ -210,7 +412,6 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
           shadow-bias={-0.0005}
         />
 
-        {/* Interior Point Lights */}
         {settings.layers.lighting &&
           settings.pointLights.map((pl) => (
             <group key={pl.id} position={[pl.x, pl.z, pl.y]}>
@@ -228,7 +429,6 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
             </group>
           ))}
 
-        {/* Ground Grid */}
         <Grid
           position={[bounds.center[0], -0.22, bounds.center[2]]}
           args={[120, 120]}
@@ -242,7 +442,6 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
           infiniteGrid
         />
 
-        {/* Contact Shadows for grounded interior realism */}
         <ContactShadows
           position={[bounds.center[0], -0.19, bounds.center[2]]}
           opacity={0.4}
@@ -251,14 +450,23 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
           far={12}
         />
 
-        {/* Rooms */}
         {settings.layers.rooms &&
           rooms.map((room) => (
             <RoomMesh3D
               key={room.id}
               room={room}
               selectedElementIds={selectedElementIds}
+              editingObjectId3D={editingObjectId3D}
+              transformMode={transformMode}
               onSelect={setSelectedElement}
+              onDoubleClickFurniture={(id) => {
+                setSelectedElement(id);
+                setEditingObjectId3D(id);
+              }}
+              onCommitFurnitureTransform={(id, updates) =>
+                updateFurniture(id, updates as never)
+              }
+              onDraggingChange={setGizmoDragging}
               showCeiling={settings.showCeiling}
               showOpenings={settings.layers.openings}
               showFurniture={settings.layers.furniture}
@@ -268,7 +476,6 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
             />
           ))}
 
-        {/* Custom Freehand Walls */}
         {settings.layers.walls &&
           customWalls.map((wall) => {
             const dx = wall.x2 - wall.x1;
@@ -279,7 +486,6 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
             const midX = (wall.x1 + wall.x2) / 2;
             const midZ = (wall.y1 + wall.y2) / 2;
             const thick = Math.max(0.25, wall.thickness / 12);
-
             return (
               <mesh
                 key={wall.id}
@@ -301,24 +507,80 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
             );
           })}
 
-        <CameraController center={bounds.center} size={bounds.size} />
+        <CameraController
+          center={bounds.center}
+          size={bounds.size}
+          gizmoDragging={gizmoDragging}
+          cameraRefOut={cameraRef}
+        />
       </Canvas>
 
-      {/* Subtle Floating 3D Overlay Controls */}
-      <div className="pointer-events-none absolute top-3 left-3 flex items-center gap-2 rounded-md border border-white/10 bg-[#21151B]/80 px-2.5 py-1.5 backdrop-blur-md">
+      {/* Top-Left HUD */}
+      <div className="pointer-events-none absolute top-3 left-3 flex items-center gap-2 rounded-md border border-white/10 bg-[#21151B]/85 px-2.5 py-1.5 backdrop-blur-md">
         <Box size={13} className="text-[#f8be38]" />
         <span className="text-[10px] font-medium tracking-wider text-white/85 uppercase">
           3D Live Engine
         </span>
-        {cameraPreset === "walkthrough" && (
-          <span className="ml-1 rounded bg-[#860239] px-1.5 py-0.5 text-[9px] text-[#DCEBFA]">
+        {editingObjectId3D ? (
+          <span className="rounded bg-[#67b3ff]/20 px-1.5 py-0.5 text-[9px] text-[#67b3ff]">
+            Gizmo Active (Esc)
+          </span>
+        ) : cameraPreset === "walkthrough" ? (
+          <span className="rounded bg-[#860239] px-1.5 py-0.5 text-[9px] text-[#DCEBFA]">
             WASD / Arrows
           </span>
-        )}
+        ) : null}
       </div>
 
-      {/* Camera Preset Bar */}
-      <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-lg border border-white/15 bg-[#21151B]/85 p-1 shadow-xl backdrop-blur-md">
+      {/* Gizmo Transform Bar (when object editing is active in 3D) */}
+      {editingObjectId3D && (
+        <div className="absolute top-12 left-3 flex items-center gap-1 rounded-lg border border-[#67b3ff]/40 bg-[#180f14]/92 p-1 shadow-xl backdrop-blur-md">
+          {(
+            [
+              { id: "translate", label: "Move", icon: Move3D, key: "G" },
+              { id: "rotate", label: "Rotate", icon: RotateCw, key: "R" },
+              { id: "scale", label: "Scale", icon: Maximize2, key: "S" },
+            ] as const
+          ).map((m) => {
+            const Icon = m.icon;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => setTransformMode(m.id)}
+                title={`${m.label} (${m.key})`}
+                className={`flex items-center gap-1 rounded px-2 py-1 text-[10px] font-medium transition ${
+                  transformMode === m.id
+                    ? "bg-[#67b3ff] text-[#21151B]"
+                    : "text-white/70 hover:bg-white/10"
+                }`}
+              >
+                <Icon size={12} />
+                <span>{m.label}</span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setEditingObjectId3D(null)}
+            className="ml-1 rounded px-2 py-1 text-[10px] text-[#f8be38] hover:bg-white/10"
+          >
+            Done
+          </button>
+        </div>
+      )}
+
+      {/* Drop Hint Overlay */}
+      {isDragOver && (
+        <div className="pointer-events-none absolute inset-4 flex items-center justify-center rounded-xl border-2 border-dashed border-[#f8be38] bg-[#f8be38]/10">
+          <span className="rounded-lg bg-[#21151B]/90 px-4 py-2 text-xs font-semibold text-[#f8be38]">
+            Drop to place in 3D scene
+          </span>
+        </div>
+      )}
+
+      {/* Camera Preset & Navigation Bar */}
+      <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-lg border border-white/15 bg-[#21151B]/90 p-1 shadow-xl backdrop-blur-md">
         <Compass size={13} className="mx-1.5 text-[#BFD8EF]" />
         {presets.map((p) => (
           <button
@@ -337,6 +599,22 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
         <div className="mx-1 h-4 w-px bg-white/15" />
         <button
           type="button"
+          onClick={triggerZoomSelected}
+          title="Zoom to Selected Object"
+          className="rounded p-1 text-white/60 transition hover:bg-white/10 hover:text-[#67b3ff]"
+        >
+          <Focus size={13} />
+        </button>
+        <button
+          type="button"
+          onClick={triggerFitRoom}
+          title="Zoom to Fit Room"
+          className="rounded p-1 text-white/60 transition hover:bg-white/10 hover:text-[#BFD8EF]"
+        >
+          <Scan size={13} />
+        </button>
+        <button
+          type="button"
           onClick={() => updateSettings({ showCeiling: !settings.showCeiling })}
           title="Toggle Ceiling"
           className={`flex items-center gap-1 rounded px-2 py-1 text-[10px] transition ${
@@ -346,7 +624,6 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
           }`}
         >
           <Eye size={12} />
-          <span className="hidden sm:inline">Ceiling</span>
         </button>
         <button
           type="button"
@@ -359,7 +636,7 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
       </div>
 
       {/* Quick Lighting Mood Switcher */}
-      <div className="absolute top-3 right-3 flex items-center gap-1 rounded-lg border border-white/12 bg-[#21151B]/80 p-1 backdrop-blur-md">
+      <div className="absolute top-3 right-3 flex items-center gap-1 rounded-lg border border-white/12 bg-[#21151B]/85 p-1 backdrop-blur-md">
         {lightingOptions.map((opt) => {
           const Icon = opt.icon;
           const active = settings.lightingPreset === opt.id;
@@ -381,14 +658,6 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
           );
         })}
       </div>
-
-      {rooms.length === 0 && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <p className="text-xs tracking-[0.2em] text-white/40 uppercase">
-            Create a room to generate 3D architecture
-          </p>
-        </div>
-      )}
     </div>
   );
 }

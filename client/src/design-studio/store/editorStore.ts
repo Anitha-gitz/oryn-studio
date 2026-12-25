@@ -333,6 +333,10 @@ interface EditorState {
   viewMode: ViewMode;
   cameraPreset: CameraPreset;
   cameraResetTrigger: number;
+  transformMode: "translate" | "rotate" | "scale";
+  editingObjectId3D: string | null;
+  zoomSelectedTrigger: number;
+  fitRoomTrigger: number;
 
   activeTool: EditorTool;
   selectedElementId: string | null;
@@ -357,6 +361,10 @@ interface EditorState {
   setViewMode: (mode: ViewMode) => void;
   setCameraPreset: (preset: CameraPreset) => void;
   triggerCameraReset: () => void;
+  setTransformMode: (mode: "translate" | "rotate" | "scale") => void;
+  setEditingObjectId3D: (id: string | null) => void;
+  triggerZoomSelected: () => void;
+  triggerFitRoom: () => void;
 
   setActiveTool: (tool: EditorTool) => void;
   setSelectedElement: (id: string | null, additive?: boolean) => void;
@@ -439,6 +447,10 @@ export const useEditorStore = create<EditorState>()(
       viewMode: "split",
       cameraPreset: "perspective",
       cameraResetTrigger: 0,
+      transformMode: "translate",
+      editingObjectId3D: null,
+      zoomSelectedTrigger: 0,
+      fitRoomTrigger: 0,
 
       activeTool: "select",
       selectedElementId: initialStarter.id,
@@ -477,6 +489,12 @@ export const useEditorStore = create<EditorState>()(
           cameraPreset: "perspective",
           cameraResetTrigger: state.cameraResetTrigger + 1,
         })),
+      setTransformMode: (transformMode) => set({ transformMode }),
+      setEditingObjectId3D: (editingObjectId3D) => set({ editingObjectId3D }),
+      triggerZoomSelected: () =>
+        set((state) => ({ zoomSelectedTrigger: state.zoomSelectedTrigger + 1 })),
+      triggerFitRoom: () =>
+        set((state) => ({ fitRoomTrigger: state.fitRoomTrigger + 1 })),
 
       setActiveTool: (activeTool) => set({ activeTool }),
 

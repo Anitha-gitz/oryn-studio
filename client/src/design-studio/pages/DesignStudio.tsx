@@ -21,7 +21,13 @@ import {
   LogOut,
   Copy,
   Trash2,
+  HelpCircle,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
 } from "lucide-react";
+import HelpGuideModal from "../components/HelpGuideModal";
 import { useEditorStore } from "../store/editorStore";
 import DesignCanvas from "../canvas/DesignCanvas";
 import Scene3D from "../three/Scene3D";
@@ -71,8 +77,75 @@ const DesignStudio = () => {
   const [titleDraft, setTitleDraft] = useState(projectName);
   const [showExport, setShowExport] = useState(false);
   const [showAuth, setShowAuth] = useState(false);
+  const [showHelp, setShowHelp] = useState(() => {
+    try {
+      return !localStorage.getItem("oryn_help_seen_v1");
+    } catch {
+      return false;
+    }
+  });
+  const [leftOpen, setLeftOpen] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("oryn_left_open") !== "false";
+    } catch {
+      return true;
+    }
+  });
+  const [rightOpen, setRightOpen] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("oryn_right_open") !== "false";
+    } catch {
+      return true;
+    }
+  });
+  const [leftW, setLeftW] = useState<number>(() => {
+    try {
+      return Number(localStorage.getItem("oryn_left_w")) || 260;
+    } catch {
+      return 260;
+    }
+  });
+  const [rightW, setRightW] = useState<number>(() => {
+    try {
+      return Number(localStorage.getItem("oryn_right_w")) || 260;
+    } catch {
+      return 260;
+    }
+  });
+  const resizingSide = useRef<"left" | "right" | null>(null);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("oryn_left_open", String(leftOpen));
+      localStorage.setItem("oryn_right_open", String(rightOpen));
+      localStorage.setItem("oryn_left_w", String(leftW));
+      localStorage.setItem("oryn_right_w", String(rightW));
+    } catch {
+      // ignore
+    }
+  }, [leftOpen, rightOpen, leftW, rightW]);
+
+  useEffect(() => {
+    const onMove = (e: MouseEvent) => {
+      if (!resizingSide.current) return;
+      if (resizingSide.current === "left") {
+        setLeftW(Math.max(210, Math.min(400, e.clientX)));
+      } else {
+        setRightW(Math.max(210, Math.min(400, window.innerWidth - e.clientX)));
+      }
+    };
+    const onUp = () => {
+      resizingSide.current = null;
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+    return () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+  }, []);
 
   const notify = (msg: string) => {
     setToast(msg);
@@ -278,6 +351,15 @@ const DesignStudio = () => {
 
         {/* Right Header Controls */}
         <div className="flex items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            onClick={() => setShowHelp(true)}
+            title="Help & Shortcuts Guide"
+            className="flex items-center justify-center rounded border border-white/12 p-1.5 text-white/65 transition hover:border-[#f8be38] hover:text-[#f8be38]"
+          >
+            <HelpCircle size={14} />
+          </button>
+
           <Link
             to="/design-studio/projects"
             className="hidden items-center gap-1.5 rounded border border-white/12 px-2.5 py-1.5 text-[10px] text-white/75 transition hover:border-[#BFD8EF] hover:text-white sm:flex"
@@ -460,14 +542,49 @@ const DesignStudio = () => {
         </div>
       </div>
 
-      {/* Main Workspace */}
-      <main className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[248px_minmax(0,1fr)_248px]">
-        <aside className="hidden min-h-0 overflow-hidden border-r border-white/10 lg:block">
-          <StudioSidebar />
-        </aside>
+      {/* Main Workspace with Collapsible & Resizable Sidebars */}
+      <main className="flex min-h-0 flex-1 overflow-hidden">
+        {/* Left Sidebar */}
+        {leftOpen ? (
+          <aside
+            className="relative hidden min-h-0 shrink-0 overflow-hidden border-r border-white/10 lg:flex lg:flex-col"
+            style={{ width: leftW }}
+          >
+            <StudioSidebar />
+            <button
+              type="button"
+              onClick={() => setLeftOpen(false)}
+              title="Collapse left panel"
+              className="absolute top-2.5 right-1.5 z-10 rounded bg-[#180f14]/80 p-1 text-white/45 hover:text-[#f8be38]"
+            >
+              <PanelLeftClose size={13} />
+            </button>
+          </aside>
+        ) : (
+          <div className="hidden shrink-0 flex-col items-center border-r border-white/10 bg-[#1c1217] py-2 lg:flex">
+            <button
+              type="button"
+              onClick={() => setLeftOpen(true)}
+              title="Expand left panel"
+              className="rounded p-1.5 text-white/60 hover:bg-white/10 hover:text-[#f8be38]"
+            >
+              <PanelLeftOpen size={15} />
+            </button>
+          </div>
+        )}
+
+        {/* Left Resize Handle */}
+        {leftOpen && (
+          <div
+            onMouseDown={() => {
+              resizingSide.current = "left";
+            }}
+            className="hidden w-1 shrink-0 cursor-col-resize bg-transparent transition hover:bg-[#f8be38]/60 lg:block"
+          />
+        )}
 
         <section
-          className={`relative grid min-h-0 min-w-0 overflow-hidden bg-[#2a2126] ${
+          className={`relative grid min-h-0 min-w-0 flex-1 overflow-hidden bg-[#2a2126] ${
             viewMode === "split" ? "grid-cols-1 md:grid-cols-2" : "grid-cols-1"
           }`}
         >
@@ -483,9 +600,44 @@ const DesignStudio = () => {
           )}
         </section>
 
-        <aside className="hidden min-h-0 overflow-hidden border-l border-white/10 lg:block">
-          <PropertiesPanel />
-        </aside>
+        {/* Right Resize Handle */}
+        {rightOpen && (
+          <div
+            onMouseDown={() => {
+              resizingSide.current = "right";
+            }}
+            className="hidden w-1 shrink-0 cursor-col-resize bg-transparent transition hover:bg-[#f8be38]/60 lg:block"
+          />
+        )}
+
+        {/* Right Properties Panel */}
+        {rightOpen ? (
+          <aside
+            className="relative hidden min-h-0 shrink-0 overflow-hidden border-l border-white/10 lg:flex lg:flex-col"
+            style={{ width: rightW }}
+          >
+            <PropertiesPanel />
+            <button
+              type="button"
+              onClick={() => setRightOpen(false)}
+              title="Collapse properties panel"
+              className="absolute top-2.5 right-2 z-10 rounded bg-[#180f14]/80 p-1 text-white/45 hover:text-[#f8be38]"
+            >
+              <PanelRightClose size={13} />
+            </button>
+          </aside>
+        ) : (
+          <div className="hidden shrink-0 flex-col items-center border-l border-white/10 bg-[#1c1217] py-2 lg:flex">
+            <button
+              type="button"
+              onClick={() => setRightOpen(true)}
+              title="Expand properties panel"
+              className="rounded p-1.5 text-white/60 hover:bg-white/10 hover:text-[#f8be38]"
+            >
+              <PanelRightOpen size={15} />
+            </button>
+          </div>
+        )}
       </main>
 
       {/* Modals */}
@@ -501,6 +653,17 @@ const DesignStudio = () => {
         onAuthenticated={(u) => {
           setUser(u);
           notify(`Welcome, ${u.name}`);
+        }}
+      />
+      <HelpGuideModal
+        open={showHelp}
+        onClose={() => {
+          setShowHelp(false);
+          try {
+            localStorage.setItem("oryn_help_seen_v1", "1");
+          } catch {
+            // ignore
+          }
         }}
       />
 
