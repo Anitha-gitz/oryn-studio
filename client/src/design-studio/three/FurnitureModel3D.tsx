@@ -14,6 +14,7 @@ interface FurnitureModel3DProps {
   transformMode?: "translate" | "rotate" | "scale";
   onSelect: (id: string, additive?: boolean) => void;
   onDoubleClick?: (id: string) => void;
+  onStartDirectDrag?: (id: string, offsetX: number, offsetZ: number) => void;
   onCommitTransform?: (
     id: string,
     updates: Partial<Omit<FurnitureItem, "id">>
@@ -45,6 +46,7 @@ export function FurnitureModel3D({
   transformMode = "translate",
   onSelect,
   onDoubleClick,
+  onStartDirectDrag,
   onCommitTransform,
   onDraggingChange,
   textureScale,
@@ -438,6 +440,14 @@ export function FurnitureModel3D({
         ref={groupRef}
         position={[cx, cy, cz]}
         rotation={[0, rotY, 0]}
+        onPointerDown={(event) => {
+          if (isEditing || item.locked || event.button !== 0) return;
+          event.stopPropagation();
+          onSelect(item.id, event.shiftKey);
+          if (onStartDirectDrag) {
+            onStartDirectDrag(item.id, event.point.x - cx, event.point.z - cz);
+          }
+        }}
         onClick={(event) => {
           event.stopPropagation();
           onSelect(item.id, event.shiftKey);

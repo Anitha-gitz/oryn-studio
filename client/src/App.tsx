@@ -3,6 +3,7 @@ import Navbar from "./components/Navbar";
 import Hero from "./components/Hero";
 import About from "./components/About";
 import Services from "./components/Services";
+import StudioShowcase from "./components/StudioShowcase";
 import AIStudio from "./components/ai-studio/AIStudio";
 import Contact from "./components/Contact";
 import Footer from "./components/Footer";
@@ -16,6 +17,7 @@ function LandingPage() {
       <Hero />
       <About />
       <Services />
+      <StudioShowcase />
       <AIStudio />
       <Contact />
       <Footer />

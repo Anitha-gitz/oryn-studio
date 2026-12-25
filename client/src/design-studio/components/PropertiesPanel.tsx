@@ -13,6 +13,7 @@ import {
   Eye,
   EyeOff,
   Armchair,
+  Move3D,
 } from "lucide-react";
 import { useEditorStore } from "../store/editorStore";
 import { formatArea, formatLength } from "../utils/units";
@@ -59,6 +60,9 @@ const PropertiesPanel = () => {
     toggleLockSelected,
     toggleVisibility,
     deleteCustomWall,
+    setEditingObjectId3D,
+    setViewMode,
+    viewMode,
   } = useEditorStore();
 
   const [roomName, setRoomName] = useState("");
@@ -76,88 +80,124 @@ const PropertiesPanel = () => {
   }, [room]);
 
   const selectedFurniture =
-    rooms
-      .flatMap((r) => r.furniture)
-      .find((f) => f.id === selectedElementId) ?? null;
+    rooms.flatMap((r) => r.furniture).find((f) => f.id === selectedElementId) ??
+    null;
 
   const selectedDoor =
     rooms.flatMap((r) => r.doors).find((d) => d.id === selectedElementId) ?? null;
 
   const selectedWindow =
-    rooms.flatMap((r) => r.windows).find((w) => w.id === selectedElementId) ?? null;
+    rooms.flatMap((r) => r.windows).find((w) => w.id === selectedElementId) ??
+    null;
 
   const selectedCustomWall =
     customWalls.find((w) => w.id === selectedElementId) ?? null;
 
   const isRoomSelected =
-    room !== null && (selectedElementId === room.id || (!selectedFurniture && !selectedDoor && !selectedWindow && !selectedCustomWall));
+    room !== null &&
+    (selectedElementId === room.id ||
+      (!selectedFurniture &&
+        !selectedDoor &&
+        !selectedWindow &&
+        !selectedCustomWall));
 
   const fieldCls =
-    "w-full rounded border border-white/10 bg-[#1a1015] px-2 py-1.5 text-[11px] text-white outline-none focus:border-[#BFD8EF]";
+    "w-full rounded-md border border-white/15 bg-[#160e12] px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#BFD8EF]";
+
+  const labelCls = "mb-1 block text-[11px] font-medium text-white/60";
+  const sectionTitleCls =
+    "flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-[#BFD8EF] uppercase";
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-[#21151B]">
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 [scrollbar-color:#66515B_transparent] [scrollbar-width:thin]">
-        <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
-          <div>
-            <div className="flex items-center gap-1.5 text-[#BFD8EF]">
-              <Settings2 size={14} />
-              <h2 className="font-serif text-lg text-white">Properties</h2>
-            </div>
-            <p className="text-[9px] tracking-[0.14em] text-white/35 uppercase">
-              {selectedElementIds.length > 1
-                ? `${selectedElementIds.length} Selected`
-                : "Inspector"}
-            </p>
-          </div>
+    <div className="flex h-full min-h-0 flex-col bg-[#1e1419]">
+      {/* Consistent Header */}
+      <div className="flex h-11 shrink-0 items-center justify-between border-b border-white/10 px-4 pr-10">
+        <div className="flex items-center gap-2">
+          <Settings2 size={15} className="text-[#BFD8EF]" />
+          <h2 className="text-xs font-semibold tracking-[0.14em] text-[#DCEBFA] uppercase">
+            Inspector
+          </h2>
         </div>
+        {selectedElementIds.length > 1 && (
+          <span className="rounded bg-[#860239] px-1.5 py-0.5 text-[10px] font-medium text-[#DCEBFA]">
+            {selectedElementIds.length} selected
+          </span>
+        )}
+      </div>
 
+      {/* Scrollable Properties */}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 [scrollbar-color:#5a4650_transparent] [scrollbar-width:thin]">
         {!room ? (
-          <p className="text-[11px] text-white/40">
-            Create a room from the Rooms tab to start designing.
+          <p className="text-xs leading-relaxed text-white/50">
+            Create a room from the Structure tab to start editing properties.
           </p>
         ) : selectedFurniture ? (
-          <div className="space-y-4">
-            <div className="flex items-center gap-2">
-              <Armchair size={14} className="text-[#f8be38]" />
-              <span className="truncate text-xs font-medium text-white">
-                {selectedFurniture.name}
-              </span>
+          <div className="space-y-5">
+            {/* Selected Object Header */}
+            <div className="flex items-center gap-2.5 rounded-lg border border-[#f8be38]/30 bg-[#f8be38]/[0.07] px-3 py-2.5">
+              <Armchair size={16} className="shrink-0 text-[#f8be38]" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-semibold text-white">
+                  {selectedFurniture.name}
+                </p>
+                <p className="text-[10px] text-white/50 capitalize">
+                  {selectedFurniture.category} · Arrow keys to nudge
+                </p>
+              </div>
             </div>
 
-            {/* Quick Actions */}
-            <div className="grid grid-cols-3 gap-1.5">
+            {/* Quick Action Bar */}
+            <div className="grid grid-cols-4 gap-1.5">
               <button
                 type="button"
                 onClick={duplicateSelectedFurniture}
-                title="Duplicate"
-                className="flex flex-col items-center gap-1 rounded border border-white/10 bg-white/[0.03] py-1.5 text-[9px] text-white/75 hover:border-[#f8be38] hover:text-[#f8be38]"
+                title="Duplicate (Ctrl+D)"
+                className="flex flex-col items-center gap-1 rounded-md border border-white/10 bg-white/[0.03] py-2 text-[10px] text-white/80 transition hover:border-[#f8be38] hover:text-[#f8be38]"
               >
-                <Copy size={12} /> Clone
+                <Copy size={13} /> Clone
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (viewMode === "2d") setViewMode("split");
+                  setEditingObjectId3D(selectedFurniture.id);
+                }}
+                title="Edit with 3D Gizmo"
+                className="flex flex-col items-center gap-1 rounded-md border border-white/10 bg-white/[0.03] py-2 text-[10px] text-white/80 transition hover:border-[#67b3ff] hover:text-[#67b3ff]"
+              >
+                <Move3D size={13} /> Gizmo
               </button>
               <button
                 type="button"
                 onClick={toggleLockSelected}
                 title="Lock / Unlock"
-                className="flex flex-col items-center gap-1 rounded border border-white/10 bg-white/[0.03] py-1.5 text-[9px] text-white/75 hover:border-[#BFD8EF]"
+                className="flex flex-col items-center gap-1 rounded-md border border-white/10 bg-white/[0.03] py-2 text-[10px] text-white/80 transition hover:border-[#BFD8EF]"
               >
-                {selectedFurniture.locked ? <Lock size={12} /> : <Unlock size={12} />}
+                {selectedFurniture.locked ? (
+                  <Lock size={13} />
+                ) : (
+                  <Unlock size={13} />
+                )}
                 {selectedFurniture.locked ? "Locked" : "Lock"}
               </button>
               <button
                 type="button"
                 onClick={() => toggleVisibility(selectedFurniture.id)}
                 title="Show / Hide"
-                className="flex flex-col items-center gap-1 rounded border border-white/10 bg-white/[0.03] py-1.5 text-[9px] text-white/75 hover:border-[#BFD8EF]"
+                className="flex flex-col items-center gap-1 rounded-md border border-white/10 bg-white/[0.03] py-2 text-[10px] text-white/80 transition hover:border-[#BFD8EF]"
               >
-                {selectedFurniture.visible ? <Eye size={12} /> : <EyeOff size={12} />}
-                {selectedFurniture.visible ? "Shown" : "Hidden"}
+                {selectedFurniture.visible ? (
+                  <Eye size={13} />
+                ) : (
+                  <EyeOff size={13} />
+                )}
+                {selectedFurniture.visible ? "Hide" : "Show"}
               </button>
             </div>
 
-            {/* Name */}
+            {/* Label */}
             <div>
-              <label className="mb-1 block text-[9px] text-white/50">Label</label>
+              <label className={labelCls}>Object Name</label>
               <input
                 value={selectedFurniture.name}
                 onChange={(e) =>
@@ -167,14 +207,12 @@ const PropertiesPanel = () => {
               />
             </div>
 
-            {/* Dimensions (ft) */}
-            <div className="border-t border-white/10 pt-3">
-              <p className="mb-2 text-[9px] font-semibold tracking-wider text-[#BFD8EF] uppercase">
-                Dimensions (ft)
-              </p>
-              <div className="grid grid-cols-3 gap-1.5">
+            {/* Dimensions */}
+            <section className="space-y-2.5 border-t border-white/10 pt-4">
+              <p className={sectionTitleCls}>Dimensions (ft)</p>
+              <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="mb-0.5 block text-[8px] text-white/40">W</label>
+                  <label className={labelCls}>Width</label>
                   <input
                     type="number"
                     step="0.2"
@@ -189,7 +227,7 @@ const PropertiesPanel = () => {
                   />
                 </div>
                 <div>
-                  <label className="mb-0.5 block text-[8px] text-white/40">D</label>
+                  <label className={labelCls}>Depth</label>
                   <input
                     type="number"
                     step="0.2"
@@ -204,7 +242,7 @@ const PropertiesPanel = () => {
                   />
                 </div>
                 <div>
-                  <label className="mb-0.5 block text-[8px] text-white/40">H</label>
+                  <label className={labelCls}>Height</label>
                   <input
                     type="number"
                     step="0.2"
@@ -212,23 +250,24 @@ const PropertiesPanel = () => {
                     value={selectedFurniture.elevationHeight}
                     onChange={(e) =>
                       updateFurniture(selectedFurniture.id, {
-                        elevationHeight: Math.max(0.05, Number(e.target.value) || 0.05),
+                        elevationHeight: Math.max(
+                          0.05,
+                          Number(e.target.value) || 0.05
+                        ),
                       })
                     }
                     className={fieldCls}
                   />
                 </div>
               </div>
-            </div>
+            </section>
 
-            {/* Position & Rotation */}
-            <div className="border-t border-white/10 pt-3">
-              <p className="mb-2 text-[9px] font-semibold tracking-wider text-[#BFD8EF] uppercase">
-                Position & Rotation
-              </p>
-              <div className="mb-2 grid grid-cols-3 gap-1.5">
+            {/* Transform */}
+            <section className="space-y-3 border-t border-white/10 pt-4">
+              <p className={sectionTitleCls}>Position & Rotation</p>
+              <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="mb-0.5 block text-[8px] text-white/40">X</label>
+                  <label className={labelCls}>X (ft)</label>
                   <input
                     type="number"
                     step="0.25"
@@ -242,7 +281,7 @@ const PropertiesPanel = () => {
                   />
                 </div>
                 <div>
-                  <label className="mb-0.5 block text-[8px] text-white/40">Y</label>
+                  <label className={labelCls}>Y (ft)</label>
                   <input
                     type="number"
                     step="0.25"
@@ -256,7 +295,7 @@ const PropertiesPanel = () => {
                   />
                 </div>
                 <div>
-                  <label className="mb-0.5 block text-[8px] text-white/40">Elev</label>
+                  <label className={labelCls}>Elev</label>
                   <input
                     type="number"
                     step="0.25"
@@ -272,63 +311,72 @@ const PropertiesPanel = () => {
                 </div>
               </div>
 
-              <div className="flex justify-between text-[9px] text-white/55">
-                <span>Rotation</span>
-                <span className="text-[#f8be38]">{selectedFurniture.rotation}°</span>
+              <div>
+                <div className="mb-1 flex justify-between text-[11px] text-white/60">
+                  <span>Rotation Angle</span>
+                  <span className="font-mono text-[#f8be38]">
+                    {selectedFurniture.rotation}°
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max="360"
+                  step="5"
+                  value={selectedFurniture.rotation}
+                  onChange={(e) =>
+                    updateFurniture(selectedFurniture.id, {
+                      rotation: Number(e.target.value),
+                    })
+                  }
+                  className="w-full accent-[#f8be38]"
+                />
               </div>
-              <input
-                type="range"
-                min="0"
-                max="360"
-                step="5"
-                value={selectedFurniture.rotation}
-                onChange={(e) =>
-                  updateFurniture(selectedFurniture.id, {
-                    rotation: Number(e.target.value),
-                  })
-                }
-                className="w-full accent-[#f8be38]"
-              />
-            </div>
+            </section>
 
-            {/* Color & PBR Material */}
-            <div className="space-y-2 border-t border-white/10 pt-3">
-              <p className="text-[9px] font-semibold tracking-wider text-[#BFD8EF] uppercase">
-                Material Finish
-              </p>
+            {/* Material & Color */}
+            <section className="space-y-3 border-t border-white/10 pt-4">
+              <p className={sectionTitleCls}>Material Finish</p>
               <CustomColorPicker
-                label="Custom Color"
+                label="Surface Color"
                 color={selectedFurniture.color}
                 onChange={(hex) =>
                   updateFurniture(selectedFurniture.id, { color: hex })
                 }
               />
-              <select
-                value={selectedFurniture.materialId}
-                onChange={(e) => {
-                  const mat = MATERIAL_LIBRARY.find((m) => m.id === e.target.value);
-                  if (mat) {
-                    updateFurniture(selectedFurniture.id, {
-                      materialId: mat.id,
-                      color: mat.color,
-                      roughness: mat.roughness,
-                      metalness: mat.metalness,
-                    });
-                  }
-                }}
-                className={fieldCls}
-              >
-                {MATERIAL_LIBRARY.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name} ({m.category})
-                  </option>
-                ))}
-              </select>
+              <div>
+                <label className={labelCls}>Material Preset</label>
+                <select
+                  value={selectedFurniture.materialId}
+                  onChange={(e) => {
+                    const mat = MATERIAL_LIBRARY.find(
+                      (m) => m.id === e.target.value
+                    );
+                    if (mat) {
+                      updateFurniture(selectedFurniture.id, {
+                        materialId: mat.id,
+                        color: mat.color,
+                        roughness: mat.roughness,
+                        metalness: mat.metalness,
+                      });
+                    }
+                  }}
+                  className={fieldCls}
+                >
+                  {MATERIAL_LIBRARY.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name} ({m.category})
+                    </option>
+                  ))}
+                </select>
+              </div>
 
               <div>
-                <div className="flex justify-between text-[9px] text-white/50">
+                <div className="mb-1 flex justify-between text-[11px] text-white/60">
                   <span>Roughness</span>
-                  <span>{selectedFurniture.roughness.toFixed(2)}</span>
+                  <span className="font-mono">
+                    {selectedFurniture.roughness.toFixed(2)}
+                  </span>
                 </div>
                 <input
                   type="range"
@@ -346,9 +394,11 @@ const PropertiesPanel = () => {
               </div>
 
               <div>
-                <div className="flex justify-between text-[9px] text-white/50">
+                <div className="mb-1 flex justify-between text-[11px] text-white/60">
                   <span>Metalness</span>
-                  <span>{selectedFurniture.metalness.toFixed(2)}</span>
+                  <span className="font-mono">
+                    {selectedFurniture.metalness.toFixed(2)}
+                  </span>
                 </div>
                 <input
                   type="range"
@@ -364,33 +414,31 @@ const PropertiesPanel = () => {
                   className="w-full accent-[#f8be38]"
                 />
               </div>
-            </div>
+            </section>
 
             <button
               type="button"
               onClick={() => deleteFurniture(selectedFurniture.id)}
-              className="flex w-full items-center justify-center gap-2 rounded border border-red-400/30 bg-red-950/30 py-2 text-[10px] font-medium text-red-300 hover:bg-red-900/40"
+              className="flex w-full items-center justify-center gap-2 rounded-md border border-red-400/30 bg-red-950/30 py-2.5 text-xs font-medium text-red-300 transition hover:bg-red-900/40"
             >
-              <Trash2 size={12} /> Delete Object
+              <Trash2 size={14} /> Delete Object
             </button>
           </div>
         ) : selectedDoor || selectedWindow ? (
-          <div className="space-y-3">
-            <div className="flex items-center gap-2">
+          <div className="space-y-4">
+            <div className="flex items-center gap-2.5 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2.5">
               {selectedDoor ? (
-                <DoorOpen size={15} className="text-[#f8be38]" />
+                <DoorOpen size={17} className="text-[#f8be38]" />
               ) : (
-                <AppWindow size={15} className="text-[#BFD8EF]" />
+                <AppWindow size={17} className="text-[#BFD8EF]" />
               )}
-              <span className="text-xs font-medium text-white">
+              <span className="text-xs font-semibold text-white">
                 {selectedDoor ? "Door Properties" : "Window Properties"}
               </span>
             </div>
 
             <div>
-              <label className="mb-1 block text-[9px] text-white/50">
-                Width (ft)
-              </label>
+              <label className={labelCls}>Width (ft)</label>
               <input
                 type="number"
                 step="0.2"
@@ -406,9 +454,7 @@ const PropertiesPanel = () => {
             </div>
 
             <div>
-              <label className="mb-1 block text-[9px] text-white/50">
-                Offset from Wall Start (ft)
-              </label>
+              <label className={labelCls}>Offset from Wall Start (ft)</label>
               <input
                 type="number"
                 step="0.2"
@@ -425,9 +471,7 @@ const PropertiesPanel = () => {
 
             {selectedDoor && (
               <div>
-                <label className="mb-1 block text-[9px] text-white/50">
-                  Swing Direction
-                </label>
+                <label className={labelCls}>Swing Direction</label>
                 <select
                   value={selectedDoor.swing}
                   onChange={(e) =>
@@ -446,44 +490,50 @@ const PropertiesPanel = () => {
             <button
               type="button"
               onClick={() => deleteOpening((selectedDoor ?? selectedWindow)!.id)}
-              className="flex w-full items-center justify-center gap-2 rounded border border-red-400/30 bg-red-950/30 py-2 text-[10px] font-medium text-red-300 hover:bg-red-900/40"
+              className="flex w-full items-center justify-center gap-2 rounded-md border border-red-400/30 bg-red-950/30 py-2.5 text-xs font-medium text-red-300 transition hover:bg-red-900/40"
             >
-              <Trash2 size={12} /> Remove Opening
+              <Trash2 size={14} /> Remove Opening
             </button>
           </div>
         ) : selectedCustomWall ? (
-          <div className="space-y-3">
-            <p className="text-xs font-medium text-white">Custom Wall Segment</p>
-            <p className="text-[10px] text-white/50">
-              Length:{" "}
-              {formatLength(
-                Math.hypot(
-                  selectedCustomWall.x2 - selectedCustomWall.x1,
-                  selectedCustomWall.y2 - selectedCustomWall.y1
-                ),
-                settings.unit
-              )}
-            </p>
+          <div className="space-y-4">
+            <p className="text-sm font-medium text-white">Custom Wall Segment</p>
+            <div className="rounded-lg border border-white/10 bg-white/[0.03] p-3">
+              <p className="text-[11px] text-white/50">Segment Length</p>
+              <p className="mt-1 font-mono text-base text-[#f8be38]">
+                {formatLength(
+                  Math.hypot(
+                    selectedCustomWall.x2 - selectedCustomWall.x1,
+                    selectedCustomWall.y2 - selectedCustomWall.y1
+                  ),
+                  settings.unit
+                )}
+              </p>
+            </div>
             <button
               type="button"
               onClick={() => deleteCustomWall(selectedCustomWall.id)}
-              className="flex w-full items-center justify-center gap-2 rounded border border-red-400/30 bg-red-950/30 py-2 text-[10px] font-medium text-red-300 hover:bg-red-900/40"
+              className="flex w-full items-center justify-center gap-2 rounded-md border border-red-400/30 bg-red-950/30 py-2.5 text-xs font-medium text-red-300 transition hover:bg-red-900/40"
             >
-              <Trash2 size={12} /> Remove Wall
+              <Trash2 size={14} /> Remove Wall
             </button>
           </div>
         ) : isRoomSelected ? (
-          <div className="space-y-4">
-            <div className="space-y-2.5 border-b border-white/10 pb-4">
-              <div className="flex items-center gap-1.5 text-[#f8be38]">
-                <Square size={13} />
-                <span className="text-[10px] font-semibold uppercase tracking-wider">
-                  Room Geometry
-                </span>
+          <div className="space-y-5">
+            {/* Room Geometry */}
+            <section className="space-y-3 border-b border-white/10 pb-5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5 text-[#f8be38]">
+                  <Square size={14} />
+                  <span className="text-[11px] font-semibold tracking-wider uppercase">
+                    Room / Building
+                  </span>
+                </div>
+                <span className="text-[10px] text-white/40">Drag or Arrow keys</span>
               </div>
 
               <div>
-                <label className="mb-1 block text-[9px] text-white/50">Room Name</label>
+                <label className={labelCls}>Room Name</label>
                 <input
                   value={roomName}
                   onChange={(e) => setRoomName(e.target.value)}
@@ -491,9 +541,9 @@ const PropertiesPanel = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="mb-0.5 block text-[8px] text-white/45">W (ft)</label>
+                  <label className={labelCls}>W (ft)</label>
                   <input
                     type="number"
                     min="4"
@@ -505,7 +555,7 @@ const PropertiesPanel = () => {
                   />
                 </div>
                 <div>
-                  <label className="mb-0.5 block text-[8px] text-white/45">L (ft)</label>
+                  <label className={labelCls}>L (ft)</label>
                   <input
                     type="number"
                     min="4"
@@ -517,7 +567,7 @@ const PropertiesPanel = () => {
                   />
                 </div>
                 <div>
-                  <label className="mb-0.5 block text-[8px] text-white/45">H (ft)</label>
+                  <label className={labelCls}>H (ft)</label>
                   <input
                     type="number"
                     min="7"
@@ -540,29 +590,27 @@ const PropertiesPanel = () => {
                     ceilingHeight: Math.max(7, Number(ceilingH) || 10),
                   })
                 }
-                className="w-full rounded border border-[#ad084d] bg-[#860239] py-1.5 text-[10px] font-medium text-[#DCEBFA] transition hover:bg-[#ad084d]"
+                className="w-full rounded-md border border-[#ad084d] bg-[#860239] py-2 text-xs font-medium text-[#DCEBFA] transition hover:bg-[#ad084d]"
               >
                 Apply Dimensions
               </button>
-            </div>
+            </section>
 
-            {/* Area Summary */}
-            <div className="rounded border border-[#ad084d]/30 bg-[#860239]/15 p-2.5">
-              <div className="flex items-center gap-1.5 text-[9px] text-[#BFD8EF]">
-                <Ruler size={12} /> Total Area
+            {/* Total Area Card */}
+            <div className="rounded-lg border border-[#ad084d]/35 bg-[#860239]/20 p-3">
+              <div className="flex items-center gap-1.5 text-[11px] text-[#BFD8EF]">
+                <Ruler size={13} /> Total Floor Area
               </div>
-              <p className="mt-1 font-serif text-xl text-[#f8be38]">
+              <p className="mt-1 font-serif text-2xl text-[#f8be38]">
                 {formatArea(room.width * room.height, settings.unit)}
               </p>
             </div>
 
-            {/* Wall Color & Thickness */}
-            <div className="space-y-2 border-b border-white/10 pb-4">
-              <div className="flex items-center gap-1.5 text-[#BFD8EF]">
+            {/* Wall Finish */}
+            <section className="space-y-2.5 border-b border-white/10 pb-5">
+              <div className={sectionTitleCls}>
                 <Palette size={13} />
-                <span className="text-[10px] font-semibold uppercase tracking-wider">
-                  Wall Finish
-                </span>
+                <span>Wall Finish</span>
               </div>
               <CustomColorPicker
                 color={room.wallColor}
@@ -574,36 +622,41 @@ const PropertiesPanel = () => {
                     key={c}
                     type="button"
                     onClick={() => updateRoom({ wallColor: c })}
-                    className={`h-5 rounded border-2 ${
-                      room.wallColor === c ? "border-[#f8be38]" : "border-white/15"
+                    className={`h-6 rounded border-2 transition ${
+                      room.wallColor === c
+                        ? "border-[#f8be38]"
+                        : "border-white/15 hover:border-white/50"
                     }`}
                     style={{ backgroundColor: c }}
                   />
                 ))}
               </div>
-              <div className="flex justify-between text-[9px] text-white/50">
-                <span>Wall Thickness</span>
-                <span className="text-[#DCEBFA]">{room.wallThickness} in</span>
+              <div>
+                <div className="mb-1 flex justify-between text-[11px] text-white/60">
+                  <span>Wall Thickness</span>
+                  <span className="font-mono text-[#DCEBFA]">
+                    {room.wallThickness} in
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min="3"
+                  max="14"
+                  step="0.5"
+                  value={room.wallThickness}
+                  onChange={(e) =>
+                    updateRoom({ wallThickness: Number(e.target.value) })
+                  }
+                  className="w-full accent-[#f8be38]"
+                />
               </div>
-              <input
-                type="range"
-                min="3"
-                max="14"
-                step="0.5"
-                value={room.wallThickness}
-                onChange={(e) =>
-                  updateRoom({ wallThickness: Number(e.target.value) })
-                }
-                className="w-full accent-[#f8be38]"
-              />
-            </div>
+            </section>
 
-            {/* Floor Color */}
-            <div className="space-y-2">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-[#BFD8EF]">
-                Floor Finish
-              </span>
+            {/* Floor & Ceiling Finish */}
+            <section className="space-y-3">
+              <p className={sectionTitleCls}>Floor & Ceiling</p>
               <CustomColorPicker
+                label="Floor Color"
                 color={room.floorColor}
                 onChange={(hex) => updateRoom({ floorColor: hex })}
               />
@@ -613,8 +666,10 @@ const PropertiesPanel = () => {
                     key={c}
                     type="button"
                     onClick={() => updateRoom({ floorColor: c })}
-                    className={`h-5 rounded border-2 ${
-                      room.floorColor === c ? "border-[#f8be38]" : "border-white/15"
+                    className={`h-6 rounded border-2 transition ${
+                      room.floorColor === c
+                        ? "border-[#f8be38]"
+                        : "border-white/15 hover:border-white/50"
                     }`}
                     style={{ backgroundColor: c }}
                   />
@@ -625,15 +680,15 @@ const PropertiesPanel = () => {
                 color={room.ceilingColor || "#F8F7F5"}
                 onChange={(hex) => updateRoom({ ceilingColor: hex })}
               />
-            </div>
+            </section>
 
             {rooms.length > 1 && (
               <button
                 type="button"
                 onClick={() => deleteRoom(room.id)}
-                className="flex w-full items-center justify-center gap-2 rounded border border-red-400/25 bg-red-950/25 py-2 text-[10px] text-red-300 hover:bg-red-900/40"
+                className="flex w-full items-center justify-center gap-2 rounded-md border border-red-400/25 bg-red-950/25 py-2.5 text-xs text-red-300 transition hover:bg-red-900/40"
               >
-                <Trash2 size={12} /> Delete Room
+                <Trash2 size={14} /> Delete Room
               </button>
             )}
           </div>

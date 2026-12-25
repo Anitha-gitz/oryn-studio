@@ -100,16 +100,18 @@ const DesignStudio = () => {
   });
   const [leftW, setLeftW] = useState<number>(() => {
     try {
-      return Number(localStorage.getItem("oryn_left_w")) || 260;
+      const saved = Number(localStorage.getItem("oryn_left_w"));
+      return saved >= 270 ? saved : 316;
     } catch {
-      return 260;
+      return 316;
     }
   });
   const [rightW, setRightW] = useState<number>(() => {
     try {
-      return Number(localStorage.getItem("oryn_right_w")) || 260;
+      const saved = Number(localStorage.getItem("oryn_right_w"));
+      return saved >= 250 ? saved : 288;
     } catch {
-      return 260;
+      return 288;
     }
   });
   const resizingSide = useRef<"left" | "right" | null>(null);
@@ -131,9 +133,9 @@ const DesignStudio = () => {
     const onMove = (e: MouseEvent) => {
       if (!resizingSide.current) return;
       if (resizingSide.current === "left") {
-        setLeftW(Math.max(210, Math.min(400, e.clientX)));
+        setLeftW(Math.max(270, Math.min(460, e.clientX)));
       } else {
-        setRightW(Math.max(210, Math.min(400, window.innerWidth - e.clientX)));
+        setRightW(Math.max(250, Math.min(440, window.innerWidth - e.clientX)));
       }
     };
     const onUp = () => {
@@ -293,22 +295,22 @@ const DesignStudio = () => {
   return (
     <div className="flex h-screen h-dvh flex-col overflow-hidden bg-[#21151B] text-white">
       {/* Header */}
-      <header className="z-20 flex h-13 shrink-0 items-center justify-between border-b border-white/10 bg-[#1c1217] px-3 sm:px-4">
+      <header className="z-20 flex h-14 shrink-0 items-center justify-between border-b border-white/10 bg-[#170e13] px-3 sm:px-5">
         <div className="flex min-w-0 items-center gap-3">
           <Link
             to="/"
-            className="shrink-0 rounded p-1.5 text-white/55 transition hover:bg-white/10 hover:text-[#f8be38]"
+            className="shrink-0 rounded-md p-2 text-white/60 transition hover:bg-white/10 hover:text-[#f8be38]"
             aria-label="Back to website"
           >
-            <ArrowLeft size={16} />
+            <ArrowLeft size={17} />
           </Link>
 
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="font-serif text-base font-semibold tracking-wider text-white sm:text-lg">
+            <div className="flex items-center gap-2.5">
+              <span className="font-serif text-lg font-semibold tracking-wider text-white sm:text-xl">
                 ORYN <span className="text-[#f8be38]">STUDIO</span>
               </span>
-              <span className="hidden rounded bg-[#860239]/50 px-1.5 py-0.5 text-[8px] font-medium tracking-widest text-[#DCEBFA] uppercase sm:inline">
+              <span className="hidden rounded bg-[#860239]/60 px-2 py-0.5 text-[10px] font-medium tracking-widest text-[#DCEBFA] uppercase sm:inline">
                 2D / 3D CAD
               </span>
             </div>
@@ -331,7 +333,7 @@ const DesignStudio = () => {
                     setIsEditingTitle(false);
                   }
                 }}
-                className="w-48 border-b border-[#f8be38] bg-transparent px-1 text-xs text-white outline-none"
+                className="w-56 border-b border-[#f8be38] bg-transparent px-1 py-0.5 text-sm text-white outline-none"
               />
             ) : (
               <button
@@ -340,8 +342,8 @@ const DesignStudio = () => {
                   setTitleDraft(projectName);
                   setIsEditingTitle(true);
                 }}
-                className="max-w-52 truncate border-b border-transparent px-1 text-xs text-white/85 hover:border-[#f8be38]"
-                title="Click to rename"
+                className="max-w-60 truncate border-b border-transparent px-1 py-0.5 text-sm font-medium text-white/90 hover:border-[#f8be38]"
+                title="Click to rename project"
               >
                 {projectName}
               </button>
@@ -350,46 +352,46 @@ const DesignStudio = () => {
         </div>
 
         {/* Right Header Controls */}
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => setShowHelp(true)}
             title="Help & Shortcuts Guide"
-            className="flex items-center justify-center rounded border border-white/12 p-1.5 text-white/65 transition hover:border-[#f8be38] hover:text-[#f8be38]"
+            className="flex items-center justify-center rounded-md border border-white/15 p-2 text-white/70 transition hover:border-[#f8be38] hover:text-[#f8be38]"
           >
-            <HelpCircle size={14} />
+            <HelpCircle size={15} />
           </button>
 
           <Link
             to="/design-studio/projects"
-            className="hidden items-center gap-1.5 rounded border border-white/12 px-2.5 py-1.5 text-[10px] text-white/75 transition hover:border-[#BFD8EF] hover:text-white sm:flex"
+            className="hidden items-center gap-1.5 rounded-md border border-white/15 px-3 py-1.5 text-xs font-medium text-white/80 transition hover:border-[#BFD8EF] hover:text-white sm:flex"
           >
-            <FolderOpen size={13} /> Projects
+            <FolderOpen size={14} /> Projects
           </Link>
 
           <button
             type="button"
             onClick={handleShare}
-            className="hidden items-center gap-1.5 rounded border border-white/12 px-2.5 py-1.5 text-[10px] text-white/75 transition hover:border-[#BFD8EF] hover:text-white md:flex"
+            className="hidden items-center gap-1.5 rounded-md border border-white/15 px-3 py-1.5 text-xs font-medium text-white/80 transition hover:border-[#BFD8EF] hover:text-white md:flex"
           >
-            <Share2 size={13} /> Share
+            <Share2 size={14} /> Share
           </button>
 
           <button
             type="button"
             onClick={() => setShowExport(true)}
-            className="flex items-center gap-1.5 rounded border border-[#BFD8EF]/35 bg-[#BFD8EF]/10 px-2.5 py-1.5 text-[10px] font-medium text-[#DCEBFA] transition hover:border-[#f8be38] hover:text-[#f8be38]"
+            className="flex items-center gap-1.5 rounded-md border border-[#BFD8EF]/40 bg-[#BFD8EF]/10 px-3 py-1.5 text-xs font-medium text-[#DCEBFA] transition hover:border-[#f8be38] hover:text-[#f8be38]"
           >
-            <Download size={13} />
+            <Download size={14} />
             <span className="hidden sm:inline">Export</span>
           </button>
 
           <button
             type="button"
             onClick={handleSave}
-            className="flex items-center gap-1.5 rounded bg-[#f8be38] px-3 py-1.5 text-[10px] font-semibold text-[#21151B] transition hover:bg-[#ffcf5d]"
+            className="flex items-center gap-1.5 rounded-md bg-[#f8be38] px-3.5 py-1.5 text-xs font-semibold text-[#21151B] transition hover:bg-[#ffcf5d]"
           >
-            <Save size={13} />
+            <Save size={14} />
             <span>
               {saveStatus === "saving"
                 ? "Saving..."
@@ -408,17 +410,17 @@ const DesignStudio = () => {
                 notify("Signed out");
               }}
               title={`Signed in as ${user.email}`}
-              className="flex items-center gap-1 rounded border border-white/15 px-2 py-1.5 text-[10px] text-[#BFD8EF] hover:text-white"
+              className="flex items-center gap-1 rounded-md border border-white/15 px-2.5 py-1.5 text-xs text-[#BFD8EF] hover:text-white"
             >
-              <LogOut size={12} />
+              <LogOut size={14} />
             </button>
           ) : (
             <button
               type="button"
               onClick={() => setShowAuth(true)}
-              className="flex items-center gap-1 rounded border border-white/15 px-2 py-1.5 text-[10px] text-white/75 hover:border-[#f8be38] hover:text-[#f8be38]"
+              className="flex items-center gap-1.5 rounded-md border border-white/15 px-3 py-1.5 text-xs font-medium text-white/80 hover:border-[#f8be38] hover:text-[#f8be38]"
             >
-              <User size={12} />
+              <User size={14} />
               <span className="hidden lg:inline">Sign In</span>
             </button>
           )}
@@ -426,9 +428,9 @@ const DesignStudio = () => {
       </header>
 
       {/* Secondary Architectural Toolbar */}
-      <div className="z-10 flex h-10 shrink-0 items-center justify-between border-b border-white/10 bg-[#21151B] px-3 sm:px-4">
+      <div className="z-10 flex h-12 shrink-0 items-center justify-between border-b border-white/10 bg-[#1e1419] px-3 sm:px-5">
         {/* Drawing Tools */}
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
           {tools.map((tool) => {
             const Icon = tool.icon;
             return (
@@ -436,27 +438,27 @@ const DesignStudio = () => {
                 key={tool.id}
                 type="button"
                 onClick={() => setActiveTool(tool.id)}
-                className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-[10px] font-medium transition ${
+                className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition ${
                   activeTool === tool.id
                     ? "bg-[#860239] text-[#DCEBFA]"
-                    : "text-white/55 hover:bg-white/[0.06] hover:text-white"
+                    : "text-white/65 hover:bg-white/[0.06] hover:text-white"
                 }`}
               >
-                <Icon size={13} />
+                <Icon size={14} />
                 <span className="hidden sm:inline">{tool.label}</span>
               </button>
             );
           })}
 
-          <div className="mx-1.5 hidden h-4 w-px bg-white/15 sm:block" />
+          <div className="mx-1.5 hidden h-5 w-px bg-white/15 sm:block" />
 
           <button
             type="button"
             onClick={duplicateSelectedFurniture}
             title="Duplicate selected (Ctrl+D)"
-            className="hidden rounded p-1.5 text-white/50 hover:bg-white/10 hover:text-white sm:inline-flex"
+            className="hidden rounded-md p-2 text-white/60 hover:bg-white/10 hover:text-white sm:inline-flex"
           >
-            <Copy size={13} />
+            <Copy size={14} />
           </button>
           <button
             type="button"
@@ -468,14 +470,14 @@ const DesignStudio = () => {
               }
             }}
             title="Delete selected"
-            className="hidden rounded p-1.5 text-white/50 hover:bg-red-500/20 hover:text-red-300 sm:inline-flex"
+            className="hidden rounded-md p-2 text-white/60 hover:bg-red-500/20 hover:text-red-300 sm:inline-flex"
           >
-            <Trash2 size={13} />
+            <Trash2 size={14} />
           </button>
         </div>
 
         {/* Center View Mode Switcher: 2D / Split / 3D */}
-        <div className="flex items-center gap-0.5 rounded-md border border-white/15 bg-[#180f14] p-0.5">
+        <div className="flex items-center gap-1 rounded-lg border border-white/15 bg-[#160e12] p-1">
           {views.map((v) => {
             const Icon = v.icon;
             const active = viewMode === v.id;
@@ -484,13 +486,13 @@ const DesignStudio = () => {
                 key={v.id}
                 type="button"
                 onClick={() => setViewMode(v.id)}
-                className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-[10px] font-semibold transition ${
+                className={`flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-semibold transition ${
                   active
                     ? "bg-[#f8be38] text-[#21151B]"
-                    : "text-white/60 hover:text-white"
+                    : "text-white/65 hover:text-white"
                 }`}
               >
-                <Icon size={12} />
+                <Icon size={13} />
                 <span>{v.label}</span>
               </button>
             );
@@ -498,46 +500,46 @@ const DesignStudio = () => {
         </div>
 
         {/* Undo / Redo & Zoom */}
-        <div className="flex items-center gap-1.5 text-white/55">
+        <div className="flex items-center gap-1.5 text-white/65">
           <button
             type="button"
             onClick={undo}
             disabled={past.length === 0}
             title="Undo (Ctrl+Z)"
-            className="rounded p-1 hover:bg-white/10 hover:text-white disabled:opacity-30"
+            className="rounded-md p-1.5 hover:bg-white/10 hover:text-white disabled:opacity-30"
           >
-            <Undo2 size={14} />
+            <Undo2 size={15} />
           </button>
           <button
             type="button"
             onClick={redo}
             disabled={future.length === 0}
             title="Redo (Ctrl+Y)"
-            className="rounded p-1 hover:bg-white/10 hover:text-white disabled:opacity-30"
+            className="rounded-md p-1.5 hover:bg-white/10 hover:text-white disabled:opacity-30"
           >
-            <Redo2 size={14} />
+            <Redo2 size={15} />
           </button>
 
-          <div className="mx-1 hidden h-4 w-px bg-white/15 sm:block" />
+          <div className="mx-1 hidden h-5 w-px bg-white/15 sm:block" />
 
           <button
             type="button"
             onClick={() => setZoom(zoom - 0.1)}
-            className="hidden rounded p-1 hover:bg-white/10 hover:text-white sm:inline-flex"
+            className="hidden rounded-md p-1.5 hover:bg-white/10 hover:text-white sm:inline-flex"
             title="Zoom out 2D"
           >
-            <ZoomOut size={13} />
+            <ZoomOut size={14} />
           </button>
-          <span className="hidden w-9 text-center text-[10px] tabular-nums sm:inline">
+          <span className="hidden w-11 text-center font-mono text-xs tabular-nums sm:inline">
             {Math.round(zoom * 100)}%
           </span>
           <button
             type="button"
             onClick={() => setZoom(zoom + 0.1)}
-            className="hidden rounded p-1 hover:bg-white/10 hover:text-white sm:inline-flex"
+            className="hidden rounded-md p-1.5 hover:bg-white/10 hover:text-white sm:inline-flex"
             title="Zoom in 2D"
           >
-            <ZoomIn size={13} />
+            <ZoomIn size={14} />
           </button>
         </div>
       </div>

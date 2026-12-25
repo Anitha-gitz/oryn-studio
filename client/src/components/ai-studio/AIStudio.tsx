@@ -1,4 +1,5 @@
 
+import { motion } from "motion/react";
 import { Sparkles, ArrowDown } from "lucide-react";
 import ChatWindow from "./ChatWindow";
 
@@ -10,7 +11,13 @@ const AIStudio = () => {
     >
       <div className="max-w-7xl mx-auto">
         {/* Section introduction */}
-        <div className="max-w-3xl mb-14">
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.25 }}
+          transition={{ duration: 0.7 }}
+          className="max-w-3xl mb-14"
+        >
           <div className="flex items-center gap-3 mb-6">
             <span className="h-px w-9 bg-[#f8be38]" />
             <span className="text-[10px] uppercase tracking-[4px] text-[#f8be38]">
@@ -37,7 +44,7 @@ const AIStudio = () => {
               <span>Designed around your imagination</span>
             </div>
           </div>
-        </div>
+        </motion.div>
 
         {/* AI Chat interface */}
         <ChatWindow />

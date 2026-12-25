@@ -374,6 +374,7 @@ interface EditorState {
 
   createRoom: (width: number, height: number, name?: string, offset?: { x: number; y: number }) => void;
   updateRoom: (updates: Partial<Room>, roomId?: string) => void;
+  moveRoomBy: (roomId: string, dx: number, dy: number) => void;
   deleteRoom: (roomId: string) => void;
 
   addCustomWall: (wall: Omit<CustomWall, "id">) => void;
@@ -588,6 +589,24 @@ export const useEditorStore = create<EditorState>()(
             ...pushHistory(state),
             rooms,
             room: syncActiveRoom(rooms, targetId),
+          };
+        }),
+
+      moveRoomBy: (roomId, dx, dy) =>
+        set((state) => {
+          const rooms = state.rooms.map((r) =>
+            r.id === roomId
+              ? {
+                  ...r,
+                  x: Number((r.x + dx).toFixed(2)),
+                  y: Number((r.y + dy).toFixed(2)),
+                }
+              : r
+          );
+          return {
+            rooms,
+            room: syncActiveRoom(rooms, state.activeRoomId ?? roomId),
+            saveStatus: state.projectId ? "unsaved" : "local",
           };
         }),
 

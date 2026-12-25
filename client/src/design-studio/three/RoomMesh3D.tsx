@@ -11,6 +11,13 @@ interface RoomMesh3DProps {
   transformMode?: "translate" | "rotate" | "scale";
   onSelect: (id: string, additive?: boolean) => void;
   onDoubleClickFurniture?: (id: string) => void;
+  onStartFurnitureDrag?: (
+    roomId: string,
+    furnitureId: string,
+    offsetX: number,
+    offsetZ: number
+  ) => void;
+  onStartRoomDrag?: (roomId: string, offsetX: number, offsetZ: number) => void;
   onCommitFurnitureTransform?: (id: string, updates: Record<string, unknown>) => void;
   onDraggingChange?: (dragging: boolean) => void;
   showCeiling: boolean;
@@ -34,6 +41,8 @@ export function RoomMesh3D({
   transformMode = "translate",
   onSelect,
   onDoubleClickFurniture,
+  onStartFurnitureDrag,
+  onStartRoomDrag,
   onCommitFurnitureTransform,
   onDraggingChange,
   showCeiling,
@@ -292,6 +301,12 @@ export function RoomMesh3D({
       <mesh
         position={[rx + room.width / 2, -0.1, rz + room.height / 2]}
         receiveShadow
+        onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          e.stopPropagation();
+          onSelect(room.id, e.shiftKey);
+          onStartRoomDrag?.(room.id, e.point.x - rx, e.point.z - rz);
+        }}
         onClick={(e) => {
           e.stopPropagation();
           onSelect(room.id, e.shiftKey);
@@ -317,6 +332,12 @@ export function RoomMesh3D({
               position={piece.pos}
               castShadow
               receiveShadow
+              onPointerDown={(e) => {
+                if (e.button !== 0) return;
+                e.stopPropagation();
+                onSelect(room.id, e.shiftKey);
+                onStartRoomDrag?.(room.id, e.point.x - rx, e.point.z - rz);
+              }}
               onClick={(e) => {
                 e.stopPropagation();
                 onSelect(room.id, e.shiftKey);
@@ -357,6 +378,9 @@ export function RoomMesh3D({
             transformMode={transformMode}
             onSelect={onSelect}
             onDoubleClick={onDoubleClickFurniture}
+            onStartDirectDrag={(fId, ox, oz) =>
+              onStartFurnitureDrag?.(room.id, fId, ox, oz)
+            }
             onCommitTransform={(id, updates) =>
               onCommitFurnitureTransform?.(id, updates)
             }

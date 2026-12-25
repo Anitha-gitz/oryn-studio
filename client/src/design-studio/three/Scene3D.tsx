@@ -163,6 +163,11 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const cameraRef = useRef<THREE.Camera | null>(null);
   const [gizmoDragging, setGizmoDragging] = useState(false);
+  const [directDrag, setDirectDrag] = useState<
+    | { kind: "furniture"; roomId: string; id: string; offsetX: number; offsetZ: number }
+    | { kind: "room"; id: string; offsetX: number; offsetZ: number }
+    | null
+  >(null);
   const [isDragOver, setIsDragOver] = useState(false);
 
   const {
@@ -178,6 +183,7 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
     setSelectedElement,
     updateFurniture,
     updateRoom,
+    moveRoomBy,
     addFurniture,
     addDoor,
     addWindow,
@@ -191,7 +197,56 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
     updateSettings,
   } = useEditorStore();
 
-  // Keyboard shortcuts for 3D transform gizmos
+  // Direct pointer drag of furniture or entire room across the ground plane in 3D
+  useEffect(() => {
+    if (!directDrag) return;
+    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const raycaster = new THREE.Raycaster();
+    const hit = new THREE.Vector3();
+
+    const handleMove = (e: PointerEvent) => {
+      if (!containerRef.current || !cameraRef.current) return;
+      const rect = containerRef.current.getBoundingClientRect();
+      const ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      const ndcY = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), cameraRef.current);
+      if (!raycaster.ray.intersectPlane(plane, hit)) return;
+
+      const state = useEditorStore.getState();
+      if (directDrag.kind === "furniture") {
+        const room = state.rooms.find((r) => r.id === directDrag.roomId);
+        const item = room?.furniture.find((f) => f.id === directDrag.id);
+        if (!room || !item || item.locked) return;
+        const cx = hit.x - directDrag.offsetX;
+        const cz = hit.z - directDrag.offsetZ;
+        const nextX = Number((cx - room.x - item.width / 2).toFixed(2));
+        const nextY = Number((cz - room.y - item.height / 2).toFixed(2));
+        // Keep furniture inside its room smoothly
+        const clampedX = Math.max(0.1, Math.min(room.width - item.width - 0.1, nextX));
+        const clampedY = Math.max(0.1, Math.min(room.height - item.height - 0.1, nextY));
+        state.updateFurniture(item.id, {
+          x: clampedX,
+          y: clampedY,
+        });
+      } else {
+        const room = state.rooms.find((r) => r.id === directDrag.id);
+        if (!room) return;
+        const nextX = Number((hit.x - directDrag.offsetX).toFixed(2));
+        const nextY = Number((hit.z - directDrag.offsetZ).toFixed(2));
+        state.moveRoomBy(room.id, nextX - room.x, nextY - room.y);
+      }
+    };
+
+    const handleUp = () => setDirectDrag(null);
+    window.addEventListener("pointermove", handleMove);
+    window.addEventListener("pointerup", handleUp);
+    return () => {
+      window.removeEventListener("pointermove", handleMove);
+      window.removeEventListener("pointerup", handleUp);
+    };
+  }, [directDrag]);
+
+  // Keyboard shortcuts: G/R/S for gizmos, Arrow keys to nudge selected object or room
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -204,14 +259,67 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
         return;
       }
       const k = e.key.toLowerCase();
-      if (k === "g") setTransformMode("translate");
-      else if (k === "r") setTransformMode("rotate");
-      else if (k === "s") setTransformMode("scale");
-      else if (k === "escape") setEditingObjectId3D(null);
+      if (k === "g") {
+        setTransformMode("translate");
+        return;
+      }
+      if (k === "r") {
+        setTransformMode("rotate");
+        return;
+      }
+      if (k === "s") {
+        setTransformMode("scale");
+        return;
+      }
+      if (k === "escape") {
+        setEditingObjectId3D(null);
+        return;
+      }
+
+      // Arrow-key movement when NOT in walkthrough camera mode
+      if (
+        cameraPreset !== "walkthrough" &&
+        selectedElementId &&
+        ["arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)
+      ) {
+        e.preventDefault();
+        const step = e.shiftKey ? 0.25 : 0.75;
+        const dx = k === "arrowleft" ? -step : k === "arrowright" ? step : 0;
+        const dy = k === "arrowup" ? -step : k === "arrowdown" ? step : 0;
+
+        const state = useEditorStore.getState();
+        // Check if a furniture item is selected
+        for (const r of state.rooms) {
+          const furn = r.furniture.find((f) => f.id === selectedElementId);
+          if (furn && !furn.locked) {
+            updateFurniture(furn.id, {
+              x: Number(
+                Math.max(0.1, Math.min(r.width - furn.width - 0.1, furn.x + dx)).toFixed(2)
+              ),
+              y: Number(
+                Math.max(0.1, Math.min(r.height - furn.height - 0.1, furn.y + dy)).toFixed(2)
+              ),
+            });
+            return;
+          }
+        }
+        // Otherwise if a room is selected, move the entire building / room
+        const selRoom = state.rooms.find((r) => r.id === selectedElementId);
+        if (selRoom) {
+          moveRoomBy(selRoom.id, dx, dy);
+        }
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [setTransformMode, setEditingObjectId3D]);
+  }, [
+    cameraPreset,
+    selectedElementId,
+    setTransformMode,
+    setEditingObjectId3D,
+    updateFurniture,
+    moveRoomBy,
+  ]);
 
   const bounds = useMemo(() => {
     if (!rooms.length) {
@@ -463,6 +571,12 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
                 setSelectedElement(id);
                 setEditingObjectId3D(id);
               }}
+              onStartFurnitureDrag={(roomId, furnitureId, offsetX, offsetZ) =>
+                setDirectDrag({ kind: "furniture", roomId, id: furnitureId, offsetX, offsetZ })
+              }
+              onStartRoomDrag={(roomId, offsetX, offsetZ) =>
+                setDirectDrag({ kind: "room", id: roomId, offsetX, offsetZ })
+              }
               onCommitFurnitureTransform={(id, updates) =>
                 updateFurniture(id, updates as never)
               }
@@ -510,7 +624,7 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
         <CameraController
           center={bounds.center}
           size={bounds.size}
-          gizmoDragging={gizmoDragging}
+          gizmoDragging={gizmoDragging || directDrag !== null}
           cameraRefOut={cameraRef}
         />
       </Canvas>
