@@ -481,6 +481,14 @@ const DesignStudio = () => {
             {theme === "dark" ? <Sun size={14} /> : <Moon size={14} />}
           </button>
 
+          <Link
+            to="/design-studio/tutorial"
+            title="Replay Tutorial"
+            className="hidden items-center gap-1 rounded-md border border-white/15 px-2.5 py-1.5 text-[11px] font-medium text-[#BFD8EF] transition hover:border-[#f8be38] hover:text-[#f8be38] xl:flex"
+          >
+            Tutorial
+          </Link>
+
           <button
             type="button"
             onClick={() => setShowHelp(true)}

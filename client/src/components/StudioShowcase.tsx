@@ -8,6 +8,7 @@ import {
   SlidersHorizontal,
   Sparkles,
 } from "lucide-react";
+import ConstructionVideo from "../design-studio/components/ConstructionVideo";
 
 const highlights = [
   {
@@ -108,18 +109,34 @@ export default function StudioShowcase() {
               layouts with effortless precision.
             </p>
             <Link
-              to="/design-studio"
+              to="/design-studio/intro"
               className="group inline-flex items-center gap-3 rounded-lg bg-[#f8be38] px-7 py-3.5 text-sm font-semibold text-[#21151B] shadow-lg transition hover:-translate-y-0.5 hover:bg-[#ffcf5d]"
             >
-              <Sparkles size={16} />
-              Launch 2D / 3D Studio
+              <Sparkles size={15} />
+              Start Designing
               <ArrowUpRight
-                size={16}
+                size={15}
                 className="transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
               />
             </Link>
           </motion.div>
         </div>
+
+        {/* Construction Time-Lapse Video Preview */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.25 }}
+          transition={{ duration: 0.7 }}
+          className="relative mt-12 h-64 overflow-hidden rounded-2xl border border-white/12 shadow-2xl sm:h-80 lg:h-[360px]"
+        >
+          <ConstructionVideo durationSec={11.5} loop />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#170e13]/80 via-transparent to-transparent" />
+          <div className="absolute bottom-4 left-5 flex items-center gap-2 rounded-full border border-white/15 bg-[#170e13]/75 px-3 py-1 text-[11px] text-[#DCEBFA] backdrop-blur-md">
+            <span className="h-2 w-2 rounded-full bg-[#f8be38]" />
+            <span>Foundation to Finished Home · Interactive 2D & 3D Studio</span>
+          </div>
+        </motion.div>
 
         {/* Architectural Feature Cards */}
         <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">

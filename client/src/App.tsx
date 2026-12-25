@@ -9,6 +9,12 @@ import Contact from "./components/Contact";
 import Footer from "./components/Footer";
 import DesignStudio from "./design-studio/pages/DesignStudio";
 import MyProjects from "./design-studio/pages/MyProjects";
+import StudioIntro from "./design-studio/pages/StudioIntro";
+import StudioTutorial from "./design-studio/pages/StudioTutorial";
+import StudioAuth from "./design-studio/pages/StudioAuth";
+import { getStoredToken } from "./design-studio/services/api";
+
+const TUTORIAL_KEY = "oryn_tutorial_completed_v1";
 
 function LandingPage() {
   return (
@@ -25,13 +31,50 @@ function LandingPage() {
   );
 }
 
+function ProtectedStudioRoute({ children }: { children: React.ReactNode }) {
+  const isAuthenticated = Boolean(getStoredToken());
+  if (isAuthenticated) return <>{children}</>;
+
+  const completedTutorial = (() => {
+    try {
+      return localStorage.getItem(TUTORIAL_KEY) === "1";
+    } catch {
+      return false;
+    }
+  })();
+
+  return (
+    <Navigate
+      to={completedTutorial ? "/design-studio/auth" : "/design-studio/intro"}
+      replace
+    />
+  );
+}
+
 function App() {
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL}>
       <Routes>
         <Route path="/" element={<LandingPage />} />
-        <Route path="/design-studio" element={<DesignStudio />} />
-        <Route path="/design-studio/projects" element={<MyProjects />} />
+        <Route path="/design-studio/intro" element={<StudioIntro />} />
+        <Route path="/design-studio/tutorial" element={<StudioTutorial />} />
+        <Route path="/design-studio/auth" element={<StudioAuth />} />
+        <Route
+          path="/design-studio"
+          element={
+            <ProtectedStudioRoute>
+              <DesignStudio />
+            </ProtectedStudioRoute>
+          }
+        />
+        <Route
+          path="/design-studio/projects"
+          element={
+            <ProtectedStudioRoute>
+              <MyProjects />
+            </ProtectedStudioRoute>
+          }
+        />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
