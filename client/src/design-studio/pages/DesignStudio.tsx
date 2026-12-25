@@ -48,6 +48,7 @@ const DesignStudio = () => {
     projectId,
     projectName,
     saveStatus,
+    lastSavedAt,
     viewMode,
     activeTool,
     zoom,
@@ -70,6 +71,9 @@ const DesignStudio = () => {
     duplicateSelectedFurniture,
     deleteFurniture,
     deleteOpening,
+    updateOpening,
+    updateFurniture,
+    moveRoomBy,
     deleteCustomWall,
     loadProjectData,
     recenterBuilding,
@@ -79,6 +83,9 @@ const DesignStudio = () => {
   const [titleDraft, setTitleDraft] = useState(projectName);
   const [showExport, setShowExport] = useState(false);
   const [showAuth, setShowAuth] = useState(false);
+  const [mobileLeftOpen, setMobileLeftOpen] = useState(false);
+  const [mobileRightOpen, setMobileRightOpen] = useState(false);
+  const [nowTick, setNowTick] = useState(() => Date.now());
   const [showHelp, setShowHelp] = useState(() => {
     try {
       return !localStorage.getItem("oryn_help_seen_v1");
@@ -156,6 +163,34 @@ const DesignStudio = () => {
     setTimeout(() => setToast(null), 2600);
   };
 
+  // Update tiny "last saved" label every 30s
+  useEffect(() => {
+    const id = window.setInterval(() => setNowTick(Date.now()), 30000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  // Warn user before refreshing / leaving page with unsaved changes
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (saveStatus === "unsaved") {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [saveStatus]);
+
+  const savedLabel = (() => {
+    if (saveStatus === "saving") return "Saving…";
+    if (saveStatus === "unsaved") return "Not saved";
+    if (!lastSavedAt) return "Local draft";
+    const diffMin = Math.floor((nowTick - new Date(lastSavedAt).getTime()) / 60000);
+    if (diffMin < 1) return "Saved just now";
+    if (diffMin === 1) return "Saved 1m ago";
+    return `Saved ${diffMin}m ago`;
+  })();
+
   // Load current user & shared project link if present
   useEffect(() => {
     const shareToken = searchParams.get("share");
@@ -219,6 +254,79 @@ const DesignStudio = () => {
           deleteFurniture(selectedElementId);
           deleteOpening(selectedElementId);
           deleteCustomWall(selectedElementId);
+        }
+      } else if (
+        ["arrowup", "arrowdown", "arrowleft", "arrowright"].includes(
+          e.key.toLowerCase()
+        ) &&
+        selectedElementId
+      ) {
+        const k = e.key.toLowerCase();
+        const step = e.shiftKey ? 0.2 : 0.5;
+        const state = useEditorStore.getState();
+
+        // In 3D walkthrough mode, arrows move the camera instead
+        if (state.viewMode === "3d" && state.cameraPreset === "walkthrough") {
+          return;
+        }
+
+        // Slide selected Door or Window along its wall
+        for (const r of state.rooms) {
+          const op =
+            r.doors.find((d) => d.id === selectedElementId) ??
+            r.windows.find((w) => w.id === selectedElementId);
+          if (op) {
+            e.preventDefault();
+            const isHoriz = op.wall === "north" || op.wall === "south";
+            const delta = isHoriz
+              ? k === "arrowleft"
+                ? -step
+                : k === "arrowright"
+                  ? step
+                  : 0
+              : k === "arrowup"
+                ? -step
+                : k === "arrowdown"
+                  ? step
+                  : 0;
+            if (delta !== 0) {
+              const wallLen = isHoriz ? r.width : r.height;
+              const nextOffset = Number(
+                Math.max(0, Math.min(wallLen - op.width, op.offset + delta)).toFixed(2)
+              );
+              updateOpening(op.id, { offset: nextOffset });
+            }
+            return;
+          }
+        }
+
+        // Nudge selected furniture in 2D/Split mode
+        if (state.viewMode !== "3d") {
+          for (const r of state.rooms) {
+            const f = r.furniture.find((item) => item.id === selectedElementId);
+            if (f && !f.locked) {
+              e.preventDefault();
+              const dx = k === "arrowleft" ? -step : k === "arrowright" ? step : 0;
+              const dy = k === "arrowup" ? -step : k === "arrowdown" ? step : 0;
+              updateFurniture(f.id, {
+                x: Number(
+                  Math.max(0.1, Math.min(r.width - f.width - 0.1, f.x + dx)).toFixed(2)
+                ),
+                y: Number(
+                  Math.max(0.1, Math.min(r.height - f.height - 0.1, f.y + dy)).toFixed(2)
+                ),
+              });
+              return;
+            }
+          }
+          // Nudge selected room
+          const selRoom = state.rooms.find((r) => r.id === selectedElementId);
+          if (selRoom) {
+            e.preventDefault();
+            const dx = k === "arrowleft" ? -step : k === "arrowright" ? step : 0;
+            const dy = k === "arrowup" ? -step : k === "arrowdown" ? step : 0;
+            moveRoomBy(selRoom.id, dx, dy);
+          }
         }
       }
     };
@@ -388,20 +496,33 @@ const DesignStudio = () => {
             <span className="hidden sm:inline">Export</span>
           </button>
 
-          <button
-            type="button"
-            onClick={handleSave}
-            className="flex items-center gap-1.5 rounded-md bg-[#f8be38] px-3.5 py-1.5 text-xs font-semibold text-[#21151B] transition hover:bg-[#ffcf5d]"
-          >
-            <Save size={14} />
-            <span>
-              {saveStatus === "saving"
-                ? "Saving..."
-                : saveStatus === "saved"
-                  ? "Saved"
-                  : "Save"}
+          <div className="flex flex-col items-end">
+            <button
+              type="button"
+              onClick={handleSave}
+              className="flex items-center gap-1.5 rounded-md bg-[#f8be38] px-3 py-1.5 text-xs font-semibold text-[#21151B] transition hover:bg-[#ffcf5d] sm:px-3.5"
+            >
+              <Save size={14} />
+              <span>
+                {saveStatus === "saving"
+                  ? "Saving..."
+                  : saveStatus === "saved"
+                    ? "Saved"
+                    : "Save"}
+              </span>
+            </button>
+            <span
+              className={`mt-0.5 text-[9px] leading-none tracking-wide ${
+                saveStatus === "unsaved"
+                  ? "text-[#f8be38]"
+                  : saveStatus === "saved"
+                    ? "text-[#67b3ff]"
+                    : "text-white/45"
+              }`}
+            >
+              {savedLabel}
             </span>
-          </button>
+          </div>
 
           {user ? (
             <button
@@ -430,9 +551,21 @@ const DesignStudio = () => {
       </header>
 
       {/* Secondary Architectural Toolbar */}
-      <div className="z-10 flex h-12 shrink-0 items-center justify-between border-b border-white/10 bg-[#1e1419] px-3 sm:px-5">
-        {/* Drawing Tools */}
+      <div className="z-10 flex h-12 shrink-0 items-center justify-between gap-2 overflow-x-auto border-b border-white/10 bg-[#1e1419] px-3 sm:px-5 no-scrollbar">
+        {/* Drawing Tools + Mobile Library Toggle */}
         <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              setMobileLeftOpen(true);
+              setMobileRightOpen(false);
+            }}
+            className="flex items-center gap-1 rounded-md border border-white/15 px-2.5 py-1.5 text-xs font-medium text-[#DCEBFA] lg:hidden"
+            title="Open Library"
+          >
+            <PanelLeftOpen size={14} />
+            <span className="hidden sm:inline">Library</span>
+          </button>
           {tools.map((tool) => {
             const Icon = tool.icon;
             return (
@@ -556,6 +689,19 @@ const DesignStudio = () => {
           >
             <ZoomIn size={14} />
           </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setMobileRightOpen(true);
+              setMobileLeftOpen(false);
+            }}
+            className="flex items-center gap-1 rounded-md border border-white/15 px-2.5 py-1.5 text-xs font-medium text-[#DCEBFA] lg:hidden"
+            title="Open Inspector"
+          >
+            <PanelRightOpen size={14} />
+            <span className="hidden sm:inline">Edit</span>
+          </button>
         </div>
       </div>
 
@@ -656,6 +802,45 @@ const DesignStudio = () => {
           </div>
         )}
       </main>
+
+      {/* Mobile & Tablet Slide-Over Drawers */}
+      {(mobileLeftOpen || mobileRightOpen) && (
+        <div
+          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px] lg:hidden"
+          onClick={() => {
+            setMobileLeftOpen(false);
+            setMobileRightOpen(false);
+          }}
+        />
+      )}
+
+      {mobileLeftOpen && (
+        <aside className="fixed inset-y-0 left-0 z-50 flex w-[min(90vw,330px)] flex-col border-r border-white/15 bg-[#1e1419] shadow-2xl lg:hidden">
+          <StudioSidebar />
+          <button
+            type="button"
+            onClick={() => setMobileLeftOpen(false)}
+            aria-label="Close library"
+            className="absolute top-2.5 right-2.5 z-10 rounded bg-[#150c11]/90 p-1.5 text-white/70 hover:text-[#f8be38]"
+          >
+            <PanelLeftClose size={15} />
+          </button>
+        </aside>
+      )}
+
+      {mobileRightOpen && (
+        <aside className="fixed inset-y-0 right-0 z-50 flex w-[min(90vw,310px)] flex-col border-l border-white/15 bg-[#1e1419] shadow-2xl lg:hidden">
+          <PropertiesPanel />
+          <button
+            type="button"
+            onClick={() => setMobileRightOpen(false)}
+            aria-label="Close inspector"
+            className="absolute top-2.5 right-2.5 z-10 rounded bg-[#150c11]/90 p-1.5 text-white/70 hover:text-[#f8be38]"
+          >
+            <PanelRightClose size={15} />
+          </button>
+        </aside>
+      )}
 
       {/* Modals */}
       <ExportModal

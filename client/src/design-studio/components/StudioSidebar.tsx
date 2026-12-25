@@ -177,10 +177,10 @@ const StudioSidebar = () => {
 
   return (
     <div className="flex h-full min-h-0 bg-[#1e1419]">
-      {/* Vertical Icon Tool Rail (clean CAD-style organization) */}
+      {/* Canva-inspired Vertical Icon Tool Rail */}
       <nav
         aria-label="Studio Library Tabs"
-        className="flex w-14 shrink-0 flex-col items-center gap-1.5 border-r border-white/10 bg-[#170e13] py-3"
+        className="flex w-[68px] shrink-0 flex-col items-center gap-2 border-r border-white/10 bg-[#150c11] py-3.5"
       >
         {tabs.map((t) => {
           const Icon = t.icon;
@@ -191,17 +191,14 @@ const StudioSidebar = () => {
               type="button"
               onClick={() => setTab(t.id)}
               title={t.hint}
-              className={`group relative flex w-11 flex-col items-center gap-1 rounded-lg py-2 transition ${
+              className={`group relative flex w-14 flex-col items-center gap-1.5 rounded-xl py-2.5 transition ${
                 active
-                  ? "bg-[#860239] text-[#DCEBFA] shadow-md"
-                  : "text-white/50 hover:bg-white/[0.06] hover:text-white"
+                  ? "bg-[#860239]/90 text-[#F8F7F5] shadow-md ring-1 ring-[#f8be38]/40"
+                  : "text-white/55 hover:bg-white/[0.06] hover:text-white"
               }`}
             >
-              {active && (
-                <span className="absolute top-2 bottom-2 -left-1.5 w-0.5 rounded-r bg-[#f8be38]" />
-              )}
-              <Icon size={17} />
-              <span className="text-[9px] font-medium tracking-wide">{t.label}</span>
+              <Icon size={18} />
+              <span className="text-[10px] font-medium tracking-tight">{t.label}</span>
             </button>
           );
         })}
@@ -378,15 +375,15 @@ const StudioSidebar = () => {
                 />
               </div>
 
-              {/* Category Filter Chips */}
-              <div className="flex flex-wrap gap-1.5">
+              {/* Canva-style Horizontal Scroll Category Chips */}
+              <div className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto pb-1">
                 <button
                   type="button"
                   onClick={() => setActiveCat("all")}
-                  className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
+                  className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-medium transition ${
                     activeCat === "all"
-                      ? "bg-[#860239] text-[#DCEBFA]"
-                      : "bg-white/[0.05] text-white/60 hover:bg-white/10 hover:text-white"
+                      ? "bg-[#f8be38] text-[#21151B]"
+                      : "bg-white/[0.06] text-white/70 hover:bg-white/12 hover:text-white"
                   }`}
                 >
                   All
@@ -396,10 +393,10 @@ const StudioSidebar = () => {
                     key={cat.id}
                     type="button"
                     onClick={() => setActiveCat(cat.id)}
-                    className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
+                    className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-medium transition ${
                       activeCat === cat.id
-                        ? "bg-[#860239] text-[#DCEBFA]"
-                        : "bg-white/[0.05] text-white/60 hover:bg-white/10 hover:text-white"
+                        ? "bg-[#f8be38] text-[#21151B]"
+                        : "bg-white/[0.06] text-white/70 hover:bg-white/12 hover:text-white"
                     }`}
                   >
                     {cat.label}
@@ -510,14 +507,15 @@ const StudioSidebar = () => {
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-1.5">
+              {/* Horizontal Scroll Material Category Chips */}
+              <div className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto pb-1">
                 <button
                   type="button"
                   onClick={() => setActiveMatCat("all")}
-                  className={`rounded-md px-2.5 py-1 text-[11px] font-medium ${
+                  className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-medium transition ${
                     activeMatCat === "all"
-                      ? "bg-[#860239] text-[#DCEBFA]"
-                      : "bg-white/[0.05] text-white/60 hover:text-white"
+                      ? "bg-[#f8be38] text-[#21151B]"
+                      : "bg-white/[0.06] text-white/70 hover:bg-white/12 hover:text-white"
                   }`}
                 >
                   All
@@ -527,10 +525,10 @@ const StudioSidebar = () => {
                     key={c.id}
                     type="button"
                     onClick={() => setActiveMatCat(c.id)}
-                    className={`rounded-md px-2.5 py-1 text-[11px] font-medium ${
+                    className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-medium transition ${
                       activeMatCat === c.id
-                        ? "bg-[#860239] text-[#DCEBFA]"
-                        : "bg-white/[0.05] text-white/60 hover:text-white"
+                        ? "bg-[#f8be38] text-[#21151B]"
+                        : "bg-white/[0.06] text-white/70 hover:bg-white/12 hover:text-white"
                     }`}
                   >
                     {c.label}
