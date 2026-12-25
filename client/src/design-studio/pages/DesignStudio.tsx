@@ -1,0 +1,517 @@
+import { useEffect, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import type Konva from "konva";
+import {
+  MousePointer2,
+  PenTool,
+  Ruler,
+  Undo2,
+  Redo2,
+  ZoomIn,
+  ZoomOut,
+  Save,
+  ArrowLeft,
+  Columns2,
+  Box,
+  LayoutTemplate,
+  Download,
+  Share2,
+  FolderOpen,
+  User,
+  LogOut,
+  Copy,
+  Trash2,
+} from "lucide-react";
+import { useEditorStore } from "../store/editorStore";
+import DesignCanvas from "../canvas/DesignCanvas";
+import Scene3D from "../three/Scene3D";
+import StudioSidebar from "../components/StudioSidebar";
+import PropertiesPanel from "../components/PropertiesPanel";
+import ExportModal from "../components/ExportModal";
+import AuthModal from "../components/AuthModal";
+import { api, getStoredToken, setStoredToken } from "../services/api";
+import type { AuthUser, EditorTool, ViewMode } from "../types/design.types";
+
+const DesignStudio = () => {
+  const [searchParams] = useSearchParams();
+  const stageRef = useRef<Konva.Stage | null>(null);
+  const glCanvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  const {
+    projectId,
+    projectName,
+    saveStatus,
+    viewMode,
+    activeTool,
+    zoom,
+    rooms,
+    customWalls,
+    annotations,
+    settings,
+    past,
+    future,
+    selectedElementId,
+    setProjectName,
+    setProjectMeta,
+    setViewMode,
+    setActiveTool,
+    setZoom,
+    undo,
+    redo,
+    copySelected,
+    pasteClipboard,
+    duplicateSelectedFurniture,
+    deleteFurniture,
+    deleteOpening,
+    deleteCustomWall,
+    loadProjectData,
+  } = useEditorStore();
+
+  const [isEditingTitle, setIsEditingTitle] = useState(false);
+  const [titleDraft, setTitleDraft] = useState(projectName);
+  const [showExport, setShowExport] = useState(false);
+  const [showAuth, setShowAuth] = useState(false);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const notify = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 2600);
+  };
+
+  // Load current user & shared project link if present
+  useEffect(() => {
+    const shareToken = searchParams.get("share");
+    if (shareToken) {
+      api
+        .getSharedProject(shareToken)
+        .then((res) => {
+          loadProjectData({
+            id: null,
+            projectName: `${res.project.name} (Shared)`,
+            rooms: res.project.rooms,
+            customWalls: res.project.customWalls,
+            annotations: res.project.annotations,
+            settings: res.project.settings as never,
+          });
+          notify("Loaded shared project");
+        })
+        .catch(() => notify("Shared project unavailable"));
+    }
+
+    if (getStoredToken()) {
+      api
+        .me()
+        .then((res) => setUser(res.user))
+        .catch(() => setStoredToken(null));
+    }
+  }, []);
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT")
+      ) {
+        return;
+      }
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        redo();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c") {
+        copySelected();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") {
+        pasteClipboard();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d") {
+        e.preventDefault();
+        duplicateSelectedFurniture();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        handleSave();
+      } else if (e.key === "Delete" || e.key === "Backspace") {
+        if (selectedElementId) {
+          deleteFurniture(selectedElementId);
+          deleteOpening(selectedElementId);
+          deleteCustomWall(selectedElementId);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedElementId, projectId, user]);
+
+  const handleSave = async () => {
+    if (!user || !getStoredToken()) {
+      setProjectMeta({ saveStatus: "local", lastSavedAt: new Date().toISOString() });
+      notify("Saved locally. Sign in to sync with MongoDB.");
+      return;
+    }
+
+    setProjectMeta({ saveStatus: "saving" });
+    try {
+      const payload = {
+        name: projectName,
+        rooms,
+        customWalls,
+        annotations,
+        settings,
+      };
+      const res = projectId
+        ? await api.updateProject(projectId, payload)
+        : await api.createProject(payload);
+      setProjectMeta({
+        id: res.project._id,
+        saveStatus: "saved",
+        lastSavedAt: new Date().toISOString(),
+      });
+      notify("Project saved to MongoDB");
+    } catch (err) {
+      setProjectMeta({ saveStatus: "local" });
+      notify(err instanceof Error ? err.message : "Cloud save unavailable — saved locally");
+    }
+  };
+
+  const handleShare = async () => {
+    if (!user || !projectId) {
+      setShowExport(true);
+      notify("Save to MongoDB to generate a live share URL");
+      return;
+    }
+    try {
+      const res = await api.shareProject(projectId, true);
+      if (res.sharePath) {
+        const url = `${window.location.origin}${res.sharePath}`;
+        await navigator.clipboard.writeText(url).catch(() => {});
+        notify("Share link copied to clipboard");
+      }
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Could not generate share link");
+    }
+  };
+
+  const saveTitle = () => {
+    const cleaned = titleDraft.trim();
+    if (cleaned) setProjectName(cleaned);
+    else setTitleDraft(projectName);
+    setIsEditingTitle(false);
+  };
+
+  const tools: { id: EditorTool; label: string; icon: typeof MousePointer2 }[] = [
+    { id: "select", label: "Select", icon: MousePointer2 },
+    { id: "wall", label: "Draw Wall", icon: PenTool },
+    { id: "measure", label: "Measure", icon: Ruler },
+  ];
+
+  const views: { id: ViewMode; label: string; icon: typeof Box }[] = [
+    { id: "2d", label: "2D", icon: LayoutTemplate },
+    { id: "split", label: "Split", icon: Columns2 },
+    { id: "3d", label: "3D", icon: Box },
+  ];
+
+  return (
+    <div className="flex h-screen h-dvh flex-col overflow-hidden bg-[#21151B] text-white">
+      {/* Header */}
+      <header className="z-20 flex h-13 shrink-0 items-center justify-between border-b border-white/10 bg-[#1c1217] px-3 sm:px-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <Link
+            to="/"
+            className="shrink-0 rounded p-1.5 text-white/55 transition hover:bg-white/10 hover:text-[#f8be38]"
+            aria-label="Back to website"
+          >
+            <ArrowLeft size={16} />
+          </Link>
+
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="font-serif text-base font-semibold tracking-wider text-white sm:text-lg">
+                ORYN <span className="text-[#f8be38]">STUDIO</span>
+              </span>
+              <span className="hidden rounded bg-[#860239]/50 px-1.5 py-0.5 text-[8px] font-medium tracking-widest text-[#DCEBFA] uppercase sm:inline">
+                2D / 3D CAD
+              </span>
+            </div>
+          </div>
+
+          <div className="hidden h-5 w-px bg-white/15 md:block" />
+
+          {/* Editable Project Name */}
+          <div className="hidden min-w-0 md:block">
+            {isEditingTitle ? (
+              <input
+                autoFocus
+                value={titleDraft}
+                onChange={(e) => setTitleDraft(e.target.value)}
+                onBlur={saveTitle}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") e.currentTarget.blur();
+                  if (e.key === "Escape") {
+                    setTitleDraft(projectName);
+                    setIsEditingTitle(false);
+                  }
+                }}
+                className="w-48 border-b border-[#f8be38] bg-transparent px-1 text-xs text-white outline-none"
+              />
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setTitleDraft(projectName);
+                  setIsEditingTitle(true);
+                }}
+                className="max-w-52 truncate border-b border-transparent px-1 text-xs text-white/85 hover:border-[#f8be38]"
+                title="Click to rename"
+              >
+                {projectName}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Right Header Controls */}
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <Link
+            to="/design-studio/projects"
+            className="hidden items-center gap-1.5 rounded border border-white/12 px-2.5 py-1.5 text-[10px] text-white/75 transition hover:border-[#BFD8EF] hover:text-white sm:flex"
+          >
+            <FolderOpen size={13} /> Projects
+          </Link>
+
+          <button
+            type="button"
+            onClick={handleShare}
+            className="hidden items-center gap-1.5 rounded border border-white/12 px-2.5 py-1.5 text-[10px] text-white/75 transition hover:border-[#BFD8EF] hover:text-white md:flex"
+          >
+            <Share2 size={13} /> Share
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowExport(true)}
+            className="flex items-center gap-1.5 rounded border border-[#BFD8EF]/35 bg-[#BFD8EF]/10 px-2.5 py-1.5 text-[10px] font-medium text-[#DCEBFA] transition hover:border-[#f8be38] hover:text-[#f8be38]"
+          >
+            <Download size={13} />
+            <span className="hidden sm:inline">Export</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleSave}
+            className="flex items-center gap-1.5 rounded bg-[#f8be38] px-3 py-1.5 text-[10px] font-semibold text-[#21151B] transition hover:bg-[#ffcf5d]"
+          >
+            <Save size={13} />
+            <span>
+              {saveStatus === "saving"
+                ? "Saving..."
+                : saveStatus === "saved"
+                  ? "Saved"
+                  : "Save"}
+            </span>
+          </button>
+
+          {user ? (
+            <button
+              type="button"
+              onClick={() => {
+                setStoredToken(null);
+                setUser(null);
+                notify("Signed out");
+              }}
+              title={`Signed in as ${user.email}`}
+              className="flex items-center gap-1 rounded border border-white/15 px-2 py-1.5 text-[10px] text-[#BFD8EF] hover:text-white"
+            >
+              <LogOut size={12} />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setShowAuth(true)}
+              className="flex items-center gap-1 rounded border border-white/15 px-2 py-1.5 text-[10px] text-white/75 hover:border-[#f8be38] hover:text-[#f8be38]"
+            >
+              <User size={12} />
+              <span className="hidden lg:inline">Sign In</span>
+            </button>
+          )}
+        </div>
+      </header>
+
+      {/* Secondary Architectural Toolbar */}
+      <div className="z-10 flex h-10 shrink-0 items-center justify-between border-b border-white/10 bg-[#21151B] px-3 sm:px-4">
+        {/* Drawing Tools */}
+        <div className="flex items-center gap-1">
+          {tools.map((tool) => {
+            const Icon = tool.icon;
+            return (
+              <button
+                key={tool.id}
+                type="button"
+                onClick={() => setActiveTool(tool.id)}
+                className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-[10px] font-medium transition ${
+                  activeTool === tool.id
+                    ? "bg-[#860239] text-[#DCEBFA]"
+                    : "text-white/55 hover:bg-white/[0.06] hover:text-white"
+                }`}
+              >
+                <Icon size={13} />
+                <span className="hidden sm:inline">{tool.label}</span>
+              </button>
+            );
+          })}
+
+          <div className="mx-1.5 hidden h-4 w-px bg-white/15 sm:block" />
+
+          <button
+            type="button"
+            onClick={duplicateSelectedFurniture}
+            title="Duplicate selected (Ctrl+D)"
+            className="hidden rounded p-1.5 text-white/50 hover:bg-white/10 hover:text-white sm:inline-flex"
+          >
+            <Copy size={13} />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (selectedElementId) {
+                deleteFurniture(selectedElementId);
+                deleteOpening(selectedElementId);
+                deleteCustomWall(selectedElementId);
+              }
+            }}
+            title="Delete selected"
+            className="hidden rounded p-1.5 text-white/50 hover:bg-red-500/20 hover:text-red-300 sm:inline-flex"
+          >
+            <Trash2 size={13} />
+          </button>
+        </div>
+
+        {/* Center View Mode Switcher: 2D / Split / 3D */}
+        <div className="flex items-center gap-0.5 rounded-md border border-white/15 bg-[#180f14] p-0.5">
+          {views.map((v) => {
+            const Icon = v.icon;
+            const active = viewMode === v.id;
+            return (
+              <button
+                key={v.id}
+                type="button"
+                onClick={() => setViewMode(v.id)}
+                className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-[10px] font-semibold transition ${
+                  active
+                    ? "bg-[#f8be38] text-[#21151B]"
+                    : "text-white/60 hover:text-white"
+                }`}
+              >
+                <Icon size={12} />
+                <span>{v.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Undo / Redo & Zoom */}
+        <div className="flex items-center gap-1.5 text-white/55">
+          <button
+            type="button"
+            onClick={undo}
+            disabled={past.length === 0}
+            title="Undo (Ctrl+Z)"
+            className="rounded p-1 hover:bg-white/10 hover:text-white disabled:opacity-30"
+          >
+            <Undo2 size={14} />
+          </button>
+          <button
+            type="button"
+            onClick={redo}
+            disabled={future.length === 0}
+            title="Redo (Ctrl+Y)"
+            className="rounded p-1 hover:bg-white/10 hover:text-white disabled:opacity-30"
+          >
+            <Redo2 size={14} />
+          </button>
+
+          <div className="mx-1 hidden h-4 w-px bg-white/15 sm:block" />
+
+          <button
+            type="button"
+            onClick={() => setZoom(zoom - 0.1)}
+            className="hidden rounded p-1 hover:bg-white/10 hover:text-white sm:inline-flex"
+            title="Zoom out 2D"
+          >
+            <ZoomOut size={13} />
+          </button>
+          <span className="hidden w-9 text-center text-[10px] tabular-nums sm:inline">
+            {Math.round(zoom * 100)}%
+          </span>
+          <button
+            type="button"
+            onClick={() => setZoom(zoom + 0.1)}
+            className="hidden rounded p-1 hover:bg-white/10 hover:text-white sm:inline-flex"
+            title="Zoom in 2D"
+          >
+            <ZoomIn size={13} />
+          </button>
+        </div>
+      </div>
+
+      {/* Main Workspace */}
+      <main className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[248px_minmax(0,1fr)_248px]">
+        <aside className="hidden min-h-0 overflow-hidden border-r border-white/10 lg:block">
+          <StudioSidebar />
+        </aside>
+
+        <section
+          className={`relative grid min-h-0 min-w-0 overflow-hidden bg-[#2a2126] ${
+            viewMode === "split" ? "grid-cols-1 md:grid-cols-2" : "grid-cols-1"
+          }`}
+        >
+          {(viewMode === "2d" || viewMode === "split") && (
+            <div className="relative min-h-0 min-w-0 overflow-hidden border-b border-white/10 md:border-r md:border-b-0">
+              <DesignCanvas stageRef={stageRef} />
+            </div>
+          )}
+          {(viewMode === "3d" || viewMode === "split") && (
+            <div className="relative min-h-0 min-w-0 overflow-hidden">
+              <Scene3D canvasRef={glCanvasRef} />
+            </div>
+          )}
+        </section>
+
+        <aside className="hidden min-h-0 overflow-hidden border-l border-white/10 lg:block">
+          <PropertiesPanel />
+        </aside>
+      </main>
+
+      {/* Modals */}
+      <ExportModal
+        open={showExport}
+        onClose={() => setShowExport(false)}
+        stageRef={stageRef}
+        glCanvasRef={glCanvasRef}
+      />
+      <AuthModal
+        open={showAuth}
+        onClose={() => setShowAuth(false)}
+        onAuthenticated={(u) => {
+          setUser(u);
+          notify(`Welcome, ${u.name}`);
+        }}
+      />
+
+      {/* Toast Notification */}
+      {toast && (
+        <div className="fixed bottom-5 right-5 z-50 rounded-lg border border-[#f8be38]/50 bg-[#1c1217]/95 px-4 py-2.5 text-xs text-[#DCEBFA] shadow-2xl backdrop-blur-md">
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default DesignStudio;

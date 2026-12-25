@@ -1,0 +1,618 @@
+import { Stage, Layer, Rect, Line, Text, Group, Circle } from "react-konva";
+import type Konva from "konva";
+import { useRef, useState } from "react";
+import {
+  useEditorStore,
+  type WallSide,
+  type FurnitureItem,
+} from "../store/editorStore";
+import { formatArea, formatLength, snapValue } from "../utils/units";
+
+interface DesignCanvasProps {
+  stageRef?: React.RefObject<Konva.Stage | null>;
+}
+
+const SCALE = 26; // pixels per foot at zoom = 1
+const ORIGIN_X = 180;
+const ORIGIN_Y = 140;
+const CANVAS_W = 1400;
+const CANVAS_H = 900;
+
+const DesignCanvas = ({ stageRef }: DesignCanvasProps) => {
+  const {
+    zoom,
+    activeTool,
+    rooms,
+    customWalls,
+    annotations,
+    settings,
+    selectedElementIds,
+    setSelectedElement,
+    clearSelection,
+    updateOpening,
+    updateFurniture,
+    addCustomWall,
+    addAnnotation,
+    setZoom,
+  } = useEditorStore();
+
+  const localStageRef = useRef<Konva.Stage | null>(null);
+  const effectiveStageRef = stageRef ?? localStageRef;
+
+  const [draftStart, setDraftStart] = useState<{ x: number; y: number } | null>(null);
+  const [draftCursor, setDraftCursor] = useState<{ x: number; y: number } | null>(null);
+
+  const toFeetCoords = (px: number, py: number) => ({
+    x: snapValue((px - ORIGIN_X) / SCALE, settings.gridSize, settings.snapToGrid),
+    y: snapValue((py - ORIGIN_Y) / SCALE, settings.gridSize, settings.snapToGrid),
+  });
+
+  const handleWheel = (event: Konva.KonvaEventObject<WheelEvent>) => {
+    if (!event.evt.ctrlKey && !event.evt.metaKey) return;
+    event.evt.preventDefault();
+    const factor = Math.exp(-event.evt.deltaY * 0.002);
+    setZoom(zoom * factor);
+  };
+
+  const getPointerFeet = () => {
+    const stage = effectiveStageRef.current;
+    if (!stage) return null;
+    const pos = stage.getPointerPosition();
+    if (!pos) return null;
+    return toFeetCoords(pos.x / zoom, pos.y / zoom);
+  };
+
+  const handleStageMouseDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
+    if (activeTool === "wall" || activeTool === "measure") {
+      const pt = getPointerFeet();
+      if (!pt) return;
+      if (!draftStart) {
+        setDraftStart(pt);
+        setDraftCursor(pt);
+      } else {
+        const dist = Math.hypot(pt.x - draftStart.x, pt.y - draftStart.y);
+        if (dist > 0.4) {
+          if (activeTool === "wall") {
+            addCustomWall({
+              x1: draftStart.x,
+              y1: draftStart.y,
+              x2: pt.x,
+              y2: pt.y,
+              thickness: 6,
+              height: 10,
+              color: "#E9E3DB",
+              materialId: "paint-cream",
+            });
+          } else {
+            addAnnotation({
+              x1: draftStart.x,
+              y1: draftStart.y,
+              x2: pt.x,
+              y2: pt.y,
+            });
+          }
+        }
+        setDraftStart(null);
+        setDraftCursor(null);
+      }
+      return;
+    }
+
+    if (e.target === e.target.getStage() || e.target.name() === "bg-rect") {
+      clearSelection();
+    }
+  };
+
+  const handleStageMouseMove = () => {
+    if (!draftStart) return;
+    const pt = getPointerFeet();
+    if (pt) setDraftCursor(pt);
+  };
+
+  // Grid lines
+  const gridLines: React.ReactNode[] = [];
+  if (settings.showGrid) {
+    const stepPx = Math.max(12, settings.gridSize * SCALE);
+    for (let x = 0; x <= CANVAS_W; x += stepPx) {
+      const isMajor = Math.abs((x - ORIGIN_X) % (stepPx * 5)) < 1;
+      gridLines.push(
+        <Line
+          key={`v-${x}`}
+          points={[x, 0, x, CANVAS_H]}
+          stroke="#DCEBFA"
+          strokeOpacity={isMajor ? 0.08 : 0.032}
+          strokeWidth={isMajor ? 1 : 0.6}
+          listening={false}
+        />
+      );
+    }
+    for (let y = 0; y <= CANVAS_H; y += stepPx) {
+      const isMajor = Math.abs((y - ORIGIN_Y) % (stepPx * 5)) < 1;
+      gridLines.push(
+        <Line
+          key={`h-${y}`}
+          points={[0, y, CANVAS_W, y]}
+          stroke="#DCEBFA"
+          strokeOpacity={isMajor ? 0.08 : 0.032}
+          strokeWidth={isMajor ? 1 : 0.6}
+          listening={false}
+        />
+      );
+    }
+  }
+
+  const renderFurniture = (
+    item: FurnitureItem,
+    roomX: number,
+    roomY: number,
+    roomW: number,
+    roomH: number
+  ) => {
+    if (!item.visible) return null;
+    if (item.layer === "lighting" && !settings.layers.lighting) return null;
+    if (item.layer !== "lighting" && !settings.layers.furniture) return null;
+
+    const x = roomX + item.x * SCALE;
+    const y = roomY + item.y * SCALE;
+    const w = item.width * SCALE;
+    const h = item.height * SCALE;
+    const isSelected = selectedElementIds.includes(item.id);
+    const canDrag = activeTool === "select" && !item.locked;
+
+    return (
+      <Group
+        key={item.id}
+        x={x + w / 2}
+        y={y + h / 2}
+        offsetX={w / 2}
+        offsetY={h / 2}
+        rotation={item.rotation}
+        draggable={canDrag}
+        dragBoundFunc={(pos) => {
+          const minX = roomX + w / 2;
+          const maxX = roomX + roomW - w / 2;
+          const minY = roomY + h / 2;
+          const maxY = roomY + roomH - h / 2;
+          return {
+            x: Math.max(minX, Math.min(maxX, pos.x)),
+            y: Math.max(minY, Math.min(maxY, pos.y)),
+          };
+        }}
+        onClick={(e) => {
+          e.cancelBubble = true;
+          setSelectedElement(item.id, e.evt.shiftKey);
+        }}
+        onTap={() => setSelectedElement(item.id)}
+        onDragStart={() => {
+          if (!isSelected) setSelectedElement(item.id);
+        }}
+        onDragEnd={(e) => {
+          const centerFtX = (e.target.x() - roomX) / SCALE;
+          const centerFtY = (e.target.y() - roomY) / SCALE;
+          const newX = snapValue(
+            centerFtX - item.width / 2,
+            settings.gridSize / 2,
+            settings.snapToGrid
+          );
+          const newY = snapValue(
+            centerFtY - item.height / 2,
+            settings.gridSize / 2,
+            settings.snapToGrid
+          );
+          updateFurniture(item.id, { x: newX, y: newY });
+        }}
+      >
+        <Rect
+          width={w}
+          height={h}
+          fill={item.shape === "rug" ? item.color : item.color}
+          opacity={item.shape === "rug" ? 0.35 : 0.9}
+          stroke={isSelected ? "#f8be38" : "#21151B"}
+          strokeWidth={isSelected ? 2.5 : 1}
+          dash={item.locked ? [4, 3] : undefined}
+          cornerRadius={item.shape === "plant" ? w / 2 : 3}
+          shadowColor="#000"
+          shadowBlur={item.shape === "rug" ? 0 : 6}
+          shadowOpacity={0.22}
+        />
+        {/* Subtle backrest indicator for sofas/chairs */}
+        {(item.shape === "sofa" || item.shape === "armchair") && (
+          <Rect
+            x={2}
+            y={2}
+            width={Math.max(4, w - 4)}
+            height={Math.min(10, h * 0.24)}
+            fill="#21151B"
+            opacity={0.22}
+            cornerRadius={2}
+            listening={false}
+          />
+        )}
+        <Text
+          width={w}
+          height={h}
+          text={item.name}
+          align="center"
+          verticalAlign="middle"
+          fontSize={Math.max(8, Math.min(11, w / 6.5))}
+          fill={item.shape === "rug" ? "#21151B" : "#181014"}
+          fontStyle="600"
+          padding={3}
+          listening={false}
+        />
+      </Group>
+    );
+  };
+
+  return (
+    <div className="relative h-full w-full overflow-auto bg-[#2a2126]">
+      {/* Subtle Top-Left 2D HUD */}
+      <div className="pointer-events-none absolute top-3 left-3 z-10 flex items-center gap-2 rounded-md border border-white/10 bg-[#21151B]/85 px-2.5 py-1.5 backdrop-blur-md">
+        <span className="h-2 w-2 rounded-full bg-[#67b3ff]" />
+        <span className="text-[10px] font-medium tracking-wider text-white/85 uppercase">
+          2D Floor Plan
+        </span>
+        <span className="text-[10px] text-[#BFD8EF]">
+          · {activeTool === "wall"
+            ? "Click start & end to draw wall"
+            : activeTool === "measure"
+              ? "Click two points to measure"
+              : `${rooms.length} room${rooms.length === 1 ? "" : "s"}`}
+        </span>
+      </div>
+
+      <div className="flex min-h-full min-w-full items-center justify-center p-4">
+        <Stage
+          ref={effectiveStageRef}
+          width={CANVAS_W * zoom}
+          height={CANVAS_H * zoom}
+          scaleX={zoom}
+          scaleY={zoom}
+          onWheel={handleWheel}
+          onMouseDown={handleStageMouseDown}
+          onMouseMove={handleStageMouseMove}
+        >
+          <Layer>
+            <Rect
+              name="bg-rect"
+              x={0}
+              y={0}
+              width={CANVAS_W}
+              height={CANVAS_H}
+              fill="#2a2126"
+            />
+            {gridLines}
+
+            {/* Rooms */}
+            {settings.layers.rooms &&
+              rooms.map((room) => {
+                const rx = ORIGIN_X + room.x * SCALE;
+                const ry = ORIGIN_Y + room.y * SCALE;
+                const rw = room.width * SCALE;
+                const rh = room.height * SCALE;
+                const wallPx = Math.max(4, (room.wallThickness / 12) * SCALE);
+                const isRoomSelected = selectedElementIds.includes(room.id);
+
+                const wallSides: WallSide[] = ["north", "south", "east", "west"];
+
+                const getWallSegments = (side: WallSide) => {
+                  const len = side === "north" || side === "south" ? room.width : room.height;
+                  const openings = settings.layers.openings
+                    ? [...room.doors, ...room.windows]
+                        .filter((o) => o.wall === side)
+                        .sort((a, b) => a.offset - b.offset)
+                    : [];
+
+                  const segs: { key: string; points: number[] }[] = [];
+                  let cursor = 0;
+
+                  const pushSeg = (s: number, e: number) => {
+                    if (e <= s) return;
+                    const sp = s * SCALE;
+                    const ep = e * SCALE;
+                    const pts =
+                      side === "north"
+                        ? [rx + sp, ry, rx + ep, ry]
+                        : side === "south"
+                          ? [rx + sp, ry + rh, rx + ep, ry + rh]
+                          : side === "west"
+                            ? [rx, ry + sp, rx, ry + ep]
+                            : [rx + rw, ry + sp, rx + rw, ry + ep];
+                    segs.push({ key: `${room.id}-${side}-${s}-${e}`, points: pts });
+                  };
+
+                  openings.forEach((op) => {
+                    const start = Math.max(cursor, Math.min(len, op.offset));
+                    const end = Math.max(start, Math.min(len, op.offset + op.width));
+                    pushSeg(cursor, start);
+                    cursor = Math.max(cursor, end);
+                  });
+                  pushSeg(cursor, len);
+                  return segs;
+                };
+
+                return (
+                  <Group key={room.id}>
+                    {/* Floor */}
+                    <Rect
+                      x={rx}
+                      y={ry}
+                      width={rw}
+                      height={rh}
+                      fill={room.floorColor}
+                      stroke={isRoomSelected ? "#f8be38" : "transparent"}
+                      strokeWidth={isRoomSelected ? 2 : 0}
+                      shadowColor="#000"
+                      shadowBlur={18}
+                      shadowOpacity={0.28}
+                      onClick={(e) => {
+                        e.cancelBubble = true;
+                        setSelectedElement(room.id, e.evt.shiftKey);
+                      }}
+                    />
+
+                    {/* Room Title Watermark */}
+                    <Text
+                      x={rx}
+                      y={ry + rh / 2 - 16}
+                      width={rw}
+                      align="center"
+                      text={room.name.toUpperCase()}
+                      fontSize={13}
+                      fontStyle="700"
+                      letterSpacing={2}
+                      fill="#21151B"
+                      opacity={0.32}
+                      listening={false}
+                    />
+                    <Text
+                      x={rx}
+                      y={ry + rh / 2 + 2}
+                      width={rw}
+                      align="center"
+                      text={`${formatLength(room.width, settings.unit)} × ${formatLength(room.height, settings.unit)} · ${formatArea(room.width * room.height, settings.unit)}`}
+                      fontSize={10}
+                      fill="#860239"
+                      opacity={0.6}
+                      listening={false}
+                    />
+
+                    {/* Walls */}
+                    {settings.layers.walls &&
+                      wallSides.map((side) =>
+                        getWallSegments(side).map((seg) => (
+                          <Line
+                            key={seg.key}
+                            points={seg.points}
+                            stroke={room.wallColor === "#E9E3DB" ? "#5c4a52" : room.wallColor}
+                            strokeWidth={wallPx}
+                            lineCap="square"
+                            listening={false}
+                          />
+                        ))
+                      )}
+
+                    {/* Doors & Windows */}
+                    {settings.layers.openings &&
+                      [...room.doors, ...room.windows].map((op) => {
+                        const horizontal = op.wall === "north" || op.wall === "south";
+                        const wallLen = horizontal ? room.width : room.height;
+                        const lengthPx = op.width * SCALE;
+                        const gx = horizontal
+                          ? rx + op.offset * SCALE
+                          : op.wall === "west"
+                            ? rx
+                            : rx + rw;
+                        const gy = horizontal
+                          ? op.wall === "north"
+                            ? ry
+                            : ry + rh
+                          : ry + op.offset * SCALE;
+                        const isSel = selectedElementIds.includes(op.id);
+                        const color = isSel
+                          ? "#f8be38"
+                          : op.type === "door"
+                            ? "#ad084d"
+                            : "#67b3ff";
+                        const inward = op.wall === "north" || op.wall === "west" ? 1 : -1;
+                        const swingDir =
+                          op.type === "door" && op.swing === "outward" ? -1 : 1;
+
+                        return (
+                          <Group
+                            key={op.id}
+                            x={gx}
+                            y={gy}
+                            rotation={horizontal ? 0 : 90}
+                            draggable={activeTool === "select"}
+                            dragBoundFunc={(pos) => {
+                              const maxOff = Math.max(0, wallLen - op.width) * SCALE;
+                              if (horizontal) {
+                                return {
+                                  x: Math.max(rx, Math.min(rx + maxOff, pos.x)),
+                                  y: gy,
+                                };
+                              }
+                              return {
+                                x: gx,
+                                y: Math.max(ry, Math.min(ry + maxOff, pos.y)),
+                              };
+                            }}
+                            onClick={(e) => {
+                              e.cancelBubble = true;
+                              setSelectedElement(op.id);
+                            }}
+                            onDragEnd={(e) => {
+                              const val = horizontal
+                                ? (e.target.x() - rx) / SCALE
+                                : (e.target.y() - ry) / SCALE;
+                              updateOpening(op.id, {
+                                offset: Number(
+                                  Math.max(0, Math.min(wallLen - op.width, val)).toFixed(2)
+                                ),
+                              });
+                              e.target.position({ x: gx, y: gy });
+                            }}
+                          >
+                            {op.type === "window" ? (
+                              <>
+                                <Line points={[0, -3.5, lengthPx, -3.5]} stroke={color} strokeWidth={3} />
+                                <Line points={[0, 3.5, lengthPx, 3.5]} stroke={color} strokeWidth={3} />
+                                <Line points={[0, 0, lengthPx, 0]} stroke="transparent" strokeWidth={18} />
+                              </>
+                            ) : (
+                              <>
+                                <Line
+                                  points={[0, 0, 0, inward * swingDir * lengthPx]}
+                                  stroke={color}
+                                  strokeWidth={3}
+                                />
+                                <Line
+                                  points={Array.from({ length: 17 }, (_, i) => {
+                                    const ang =
+                                      ((Math.PI / 2) * inward * swingDir * (16 - i)) / 16;
+                                    return [
+                                      Math.cos(ang) * lengthPx,
+                                      Math.sin(ang) * lengthPx,
+                                    ];
+                                  }).flat()}
+                                  stroke={color}
+                                  strokeWidth={1.3}
+                                  dash={[4, 4]}
+                                />
+                                <Line points={[0, 0, lengthPx, 0]} stroke="transparent" strokeWidth={18} />
+                              </>
+                            )}
+                          </Group>
+                        );
+                      })}
+
+                    {/* Furniture */}
+                    {room.furniture.map((f) => renderFurniture(f, rx, ry, rw, rh))}
+
+                    {/* Dimensions */}
+                    {settings.showDimensions && settings.layers.dimensions && (
+                      <>
+                        <Line points={[rx, ry - 22, rx + rw, ry - 22]} stroke="#BFD8EF" strokeWidth={1} listening={false} />
+                        <Line points={[rx, ry - 28, rx, ry - 16]} stroke="#BFD8EF" strokeWidth={1} listening={false} />
+                        <Line points={[rx + rw, ry - 28, rx + rw, ry - 16]} stroke="#BFD8EF" strokeWidth={1} listening={false} />
+                        <Text
+                          x={rx}
+                          y={ry - 39}
+                          width={rw}
+                          align="center"
+                          text={formatLength(room.width, settings.unit)}
+                          fontSize={11}
+                          fill="#DCEBFA"
+                          listening={false}
+                        />
+
+                        <Line points={[rx - 22, ry, rx - 22, ry + rh]} stroke="#BFD8EF" strokeWidth={1} listening={false} />
+                        <Line points={[rx - 28, ry, rx - 16, ry]} stroke="#BFD8EF" strokeWidth={1} listening={false} />
+                        <Line points={[rx - 28, ry + rh, rx - 16, ry + rh]} stroke="#BFD8EF" strokeWidth={1} listening={false} />
+                        <Text
+                          x={rx - 78}
+                          y={ry + rh / 2 - 6}
+                          width={52}
+                          align="right"
+                          text={formatLength(room.height, settings.unit)}
+                          fontSize={11}
+                          fill="#DCEBFA"
+                          listening={false}
+                        />
+                      </>
+                    )}
+                  </Group>
+                );
+              })}
+
+            {/* Custom Walls */}
+            {settings.layers.walls &&
+              customWalls.map((wall) => (
+                <Line
+                  key={wall.id}
+                  points={[
+                    ORIGIN_X + wall.x1 * SCALE,
+                    ORIGIN_Y + wall.y1 * SCALE,
+                    ORIGIN_X + wall.x2 * SCALE,
+                    ORIGIN_Y + wall.y2 * SCALE,
+                  ]}
+                  stroke={selectedElementIds.includes(wall.id) ? "#f8be38" : "#BFD8EF"}
+                  strokeWidth={Math.max(4, (wall.thickness / 12) * SCALE)}
+                  lineCap="square"
+                  onClick={(e) => {
+                    e.cancelBubble = true;
+                    setSelectedElement(wall.id);
+                  }}
+                />
+              ))}
+
+            {/* Measurement Annotations */}
+            {settings.layers.dimensions &&
+              annotations.map((ann) => {
+                const x1 = ORIGIN_X + ann.x1 * SCALE;
+                const y1 = ORIGIN_Y + ann.y1 * SCALE;
+                const x2 = ORIGIN_X + ann.x2 * SCALE;
+                const y2 = ORIGIN_Y + ann.y2 * SCALE;
+                const dist = Math.hypot(ann.x2 - ann.x1, ann.y2 - ann.y1);
+                return (
+                  <Group key={ann.id} listening={false}>
+                    <Line
+                      points={[x1, y1, x2, y2]}
+                      stroke="#f8be38"
+                      strokeWidth={1.5}
+                      dash={[6, 4]}
+                    />
+                    <Circle x={x1} y={y1} radius={3.5} fill="#f8be38" />
+                    <Circle x={x2} y={y2} radius={3.5} fill="#f8be38" />
+                    <Text
+                      x={(x1 + x2) / 2 - 36}
+                      y={(y1 + y2) / 2 - 16}
+                      width={72}
+                      align="center"
+                      text={ann.label || formatLength(dist, settings.unit)}
+                      fontSize={11}
+                      fontStyle="700"
+                      fill="#f8be38"
+                    />
+                  </Group>
+                );
+              })}
+
+            {/* Live draft preview line for Wall / Measure tools */}
+            {draftStart && draftCursor && (
+              <Group listening={false}>
+                <Line
+                  points={[
+                    ORIGIN_X + draftStart.x * SCALE,
+                    ORIGIN_Y + draftStart.y * SCALE,
+                    ORIGIN_X + draftCursor.x * SCALE,
+                    ORIGIN_Y + draftCursor.y * SCALE,
+                  ]}
+                  stroke={activeTool === "wall" ? "#67b3ff" : "#f8be38"}
+                  strokeWidth={activeTool === "wall" ? 6 : 2}
+                  dash={[6, 4]}
+                />
+                <Text
+                  x={ORIGIN_X + ((draftStart.x + draftCursor.x) / 2) * SCALE - 35}
+                  y={ORIGIN_Y + ((draftStart.y + draftCursor.y) / 2) * SCALE - 22}
+                  width={70}
+                  align="center"
+                  text={formatLength(
+                    Math.hypot(draftCursor.x - draftStart.x, draftCursor.y - draftStart.y),
+                    settings.unit
+                  )}
+                  fontSize={11}
+                  fill="#f8be38"
+                  fontStyle="700"
+                />
+              </Group>
+            )}
+          </Layer>
+        </Stage>
+      </div>
+    </div>
+  );
+};
+
+export default DesignCanvas;
