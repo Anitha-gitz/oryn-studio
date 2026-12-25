@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type {
+  BuildingFloor,
   CameraPreset,
   CustomWall,
   Door,
@@ -69,6 +70,7 @@ const createStarterRoom = (): Room => {
   const roomId = "starter-living-room";
   return {
     id: roomId,
+    floorId: "floor-ground",
     name: "Living Suite",
     x: 0,
     y: 0,
@@ -324,6 +326,21 @@ const getLightingPresetConfig = (
   }
 };
 
+const defaultFloors: BuildingFloor[] = [
+  { id: "floor-ground", name: "Ground Floor", level: 0, elevationY: 0 },
+];
+
+const floorLabelForLevel = (level: number) =>
+  level === 0
+    ? "Ground Floor"
+    : level === 1
+      ? "First Floor"
+      : level === 2
+        ? "Second Floor"
+        : level === 3
+          ? "Third Floor"
+          : `Floor ${level + 1}`;
+
 interface EditorState {
   projectId: string | null;
   projectName: string;
@@ -343,6 +360,9 @@ interface EditorState {
   selectedElementId: string | null;
   selectedElementIds: string[];
   activeRoomId: string | null;
+  floors: BuildingFloor[];
+  activeFloorId: string;
+  showAllFloors3D: boolean;
   zoom: number;
 
   rooms: Room[];
@@ -373,6 +393,11 @@ interface EditorState {
   setSelectedElement: (id: string | null, additive?: boolean) => void;
   clearSelection: () => void;
   setActiveRoomId: (id: string) => void;
+  setActiveFloorId: (id: string) => void;
+  setShowAllFloors3D: (show: boolean) => void;
+  addFloor: (name?: string) => void;
+  renameFloor: (floorId: string, name: string) => void;
+  deleteFloor: (floorId: string) => void;
   setZoom: (zoom: number) => void;
 
   createRoom: (width: number, height: number, name?: string, offset?: { x: number; y: number }) => void;
@@ -462,6 +487,9 @@ export const useEditorStore = create<EditorState>()(
       selectedElementId: initialStarter.id,
       selectedElementIds: [initialStarter.id],
       activeRoomId: initialStarter.id,
+      floors: defaultFloors,
+      activeFloorId: "floor-ground",
+      showAllFloors3D: true,
       zoom: 1,
 
       rooms: [initialStarter],
@@ -570,6 +598,106 @@ export const useEditorStore = create<EditorState>()(
           selectedElementIds: [id],
         })),
 
+      setActiveFloorId: (floorId) =>
+        set((state) => {
+          const floorRooms = state.rooms.filter(
+            (r) => (r.floorId ?? "floor-ground") === floorId
+          );
+          const nextRoom = floorRooms[0] ?? state.room;
+          return {
+            activeFloorId: floorId,
+            activeRoomId: nextRoom?.id ?? null,
+            room: nextRoom ?? null,
+            selectedElementId: nextRoom?.id ?? null,
+            selectedElementIds: nextRoom ? [nextRoom.id] : [],
+          };
+        }),
+
+      setShowAllFloors3D: (showAllFloors3D) => set({ showAllFloors3D }),
+
+      addFloor: (name) =>
+        set((state) => {
+          const nextLevel =
+            state.floors.length > 0
+              ? Math.max(...state.floors.map((f) => f.level)) + 1
+              : 0;
+          const floorId = `floor-${crypto.randomUUID().slice(0, 8)}`;
+          const newFloor: BuildingFloor = {
+            id: floorId,
+            name: name?.trim() || floorLabelForLevel(nextLevel),
+            level: nextLevel,
+            elevationY: nextLevel * 10,
+          };
+          const baseRoom = state.rooms.find(
+            (r) => (r.floorId ?? "floor-ground") === state.activeFloorId
+          ) ?? state.rooms[0];
+          const starterForFloor: Room = {
+            id: crypto.randomUUID(),
+            floorId,
+            name: `${newFloor.name} Suite`,
+            x: baseRoom?.x ?? 0,
+            y: baseRoom?.y ?? 0,
+            width: baseRoom?.width ?? 16,
+            height: baseRoom?.height ?? 12,
+            ceilingHeight: 10,
+            unit: state.settings.unit,
+            wallColor: "#E9E3DB",
+            wallMaterialId: "paint-cream",
+            wallThickness: 6,
+            floorColor: "#C4A47E",
+            floorMaterialId: "wood-oak",
+            ceilingColor: "#F8F7F5",
+            doors: [],
+            windows: [],
+            furniture: [],
+          };
+          const rooms = [...state.rooms, starterForFloor];
+          return {
+            ...pushHistory(state),
+            floors: [...state.floors, newFloor],
+            activeFloorId: floorId,
+            rooms,
+            activeRoomId: starterForFloor.id,
+            room: starterForFloor,
+            selectedElementId: starterForFloor.id,
+            selectedElementIds: [starterForFloor.id],
+          };
+        }),
+
+      renameFloor: (floorId, name) =>
+        set((state) => ({
+          floors: state.floors.map((f) =>
+            f.id === floorId ? { ...f, name: name.trim() || f.name } : f
+          ),
+          saveStatus: state.projectId ? "unsaved" : "local",
+        })),
+
+      deleteFloor: (floorId) =>
+        set((state) => {
+          if (state.floors.length <= 1) return state;
+          const remaining = state.floors
+            .filter((f) => f.id !== floorId)
+            .map((f, idx) => ({ ...f, level: idx, elevationY: idx * 10 }));
+          const rooms = state.rooms.filter(
+            (r) => (r.floorId ?? "floor-ground") !== floorId
+          );
+          const nextFloorId = remaining[0].id;
+          const nextRoom =
+            rooms.find((r) => (r.floorId ?? "floor-ground") === nextFloorId) ??
+            rooms[0] ??
+            null;
+          return {
+            ...pushHistory(state),
+            floors: remaining,
+            activeFloorId: nextFloorId,
+            rooms,
+            activeRoomId: nextRoom?.id ?? null,
+            room: nextRoom,
+            selectedElementId: nextRoom?.id ?? null,
+            selectedElementIds: nextRoom ? [nextRoom.id] : [],
+          };
+        }),
+
       setZoom: (zoom) => set({ zoom: Math.min(2.5, Math.max(0.4, zoom)) }),
 
       createRoom: (width, height, name, offset) =>
@@ -581,6 +709,7 @@ export const useEditorStore = create<EditorState>()(
           );
           const newRoom: Room = {
             id: crypto.randomUUID(),
+            floorId: state.activeFloorId,
             name: name?.trim() || (index === 0 ? "Living Room" : `Room ${index + 1}`),
             x: offset?.x ?? (index === 0 ? 0 : prevRight),
             y: offset?.y ?? 0,
@@ -1193,6 +1322,9 @@ export const useEditorStore = create<EditorState>()(
         rooms: state.rooms,
         room: state.room,
         activeRoomId: state.activeRoomId,
+        floors: state.floors,
+        activeFloorId: state.activeFloorId,
+        showAllFloors3D: state.showAllFloors3D,
         customWalls: state.customWalls,
         annotations: state.annotations,
         settings: state.settings,

@@ -186,11 +186,11 @@ const DesignStudio = () => {
   }, [saveStatus]);
 
   const savedLabel = (() => {
-    if (saveStatus === "saving") return "Saving…";
-    if (saveStatus === "unsaved") return "Not saved";
+    if (saveStatus === "saving") return "Saving...";
+    if (saveStatus === "unsaved") return "Not saved yet";
     if (!lastSavedAt) return "Local draft";
     const diffMin = Math.floor((nowTick - new Date(lastSavedAt).getTime()) / 60000);
-    if (diffMin < 1) return "Saved just now";
+    if (diffMin < 1) return "Saved";
     if (diffMin === 1) return "Saved 1m ago";
     return `Saved ${diffMin}m ago`;
   })();
@@ -522,32 +522,40 @@ const DesignStudio = () => {
             <span className="hidden sm:inline">Export</span>
           </button>
 
-          <div className="flex flex-col items-end">
+          <div className="flex items-center gap-2">
+            <span
+              className={`hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-medium sm:inline-flex ${
+                saveStatus === "unsaved"
+                  ? "border-[#f8be38]/40 bg-[#f8be38]/12 text-[#f8be38]"
+                  : saveStatus === "saving"
+                    ? "border-[#BFD8EF]/40 bg-[#BFD8EF]/12 text-[#BFD8EF]"
+                    : saveStatus === "saved"
+                      ? "border-emerald-400/35 bg-emerald-500/12 text-emerald-300"
+                      : "border-white/15 bg-white/[0.05] text-white/60"
+              }`}
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  saveStatus === "unsaved"
+                    ? "bg-[#f8be38]"
+                    : saveStatus === "saving"
+                      ? "animate-pulse bg-[#67b3ff]"
+                      : saveStatus === "saved"
+                        ? "bg-emerald-400"
+                        : "bg-white/40"
+                }`}
+              />
+              {savedLabel}
+            </span>
+
             <button
               type="button"
               onClick={handleSave}
               className="flex items-center gap-1.5 rounded-md bg-[#f8be38] px-3 py-1.5 text-xs font-semibold text-[#21151B] transition hover:bg-[#ffcf5d] sm:px-3.5"
             >
               <Save size={14} />
-              <span>
-                {saveStatus === "saving"
-                  ? "Saving..."
-                  : saveStatus === "saved"
-                    ? "Saved"
-                    : "Save"}
-              </span>
+              <span>Save</span>
             </button>
-            <span
-              className={`mt-0.5 text-[9px] leading-none tracking-wide ${
-                saveStatus === "unsaved"
-                  ? "text-[#f8be38]"
-                  : saveStatus === "saved"
-                    ? "text-[#67b3ff]"
-                    : "text-white/45"
-              }`}
-            >
-              {savedLabel}
-            </span>
           </div>
 
           {user ? (
@@ -687,11 +695,11 @@ const DesignStudio = () => {
               recenterBuilding();
               notify("Building re-centered on grid");
             }}
-            title="Re-center Building & Camera if lost on grid"
-            className="hidden items-center gap-1.5 rounded-md border border-[#f8be38]/35 bg-[#f8be38]/10 px-2.5 py-1.5 text-xs font-medium text-[#f8be38] transition hover:bg-[#f8be38]/20 sm:inline-flex"
+            title="Re-center Building & Camera"
+            aria-label="Re-center Building & Camera"
+            className="hidden rounded-md border border-[#f8be38]/35 bg-[#f8be38]/10 p-1.5 text-[#f8be38] transition hover:bg-[#f8be38]/20 sm:inline-flex"
           >
-            <Crosshair size={13} />
-            <span>Re-center</span>
+            <Crosshair size={14} />
           </button>
 
           <div className="mx-1 hidden h-5 w-px bg-white/15 sm:block" />

@@ -2,6 +2,23 @@ import crypto from "node:crypto";
 import { DesignProject } from "../models/DesignProject.js";
 import { ProjectSettings } from "../models/ProjectSettings.js";
 
+const normalizeRooms = (rooms = []) =>
+  Array.isArray(rooms)
+    ? rooms.map((r) => ({
+        ...r,
+        length: r.length ?? r.height ?? 12,
+        height: r.height ?? r.length ?? 12,
+        furniture: Array.isArray(r.furniture)
+          ? r.furniture.map((f) => ({
+              ...f,
+              depth: f.depth ?? f.height ?? 2,
+              height: f.height ?? f.depth ?? 2,
+              elevationHeight: f.elevationHeight ?? 2.6,
+            }))
+          : [],
+      }))
+    : [];
+
 export const listProjects = async (req, res, next) => {
   try {
     const projects = await DesignProject.find({ ownerId: req.user._id })
@@ -64,7 +81,7 @@ export const createProject = async (req, res, next) => {
       ownerId: req.user._id,
       name: String(name).trim() || "Untitled Project",
       description,
-      rooms,
+      rooms: normalizeRooms(rooms),
       customWalls,
       annotations,
       settings,
@@ -99,7 +116,8 @@ export const updateProject = async (req, res, next) => {
 
     for (const key of allowedUpdates) {
       if (req.body && key in req.body) {
-        updates[key] = req.body[key];
+        updates[key] =
+          key === "rooms" ? normalizeRooms(req.body[key]) : req.body[key];
       }
     }
 

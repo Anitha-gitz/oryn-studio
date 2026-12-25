@@ -13,13 +13,6 @@ import {
   DoorOpen,
   AppWindow,
   GripVertical,
-  Bed,
-  UtensilsCrossed,
-  Bath,
-  Lamp,
-  Flower2,
-  Box,
-  ChefHat,
   Sliders,
 } from "lucide-react";
 import { useEditorStore } from "../store/editorStore";
@@ -42,6 +35,7 @@ import type {
 import { formatArea, fromFeet, toFeet } from "../utils/units";
 import { setDragPayload } from "../utils/dragPayload";
 import HelpTip from "./HelpTip";
+import FurniturePreview3D from "./FurniturePreview3D";
 
 type SidebarTab = "rooms" | "furniture" | "materials" | "scene";
 
@@ -60,6 +54,12 @@ const StudioSidebar = () => {
   const {
     rooms,
     room,
+    floors,
+    activeFloorId,
+    setActiveFloorId,
+    addFloor,
+    renameFloor,
+    deleteFloor,
     activeRoomId,
     selectedElementId,
     settings,
@@ -229,6 +229,65 @@ const StudioSidebar = () => {
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3.5 [scrollbar-color:#5a4650_transparent] [scrollbar-width:thin]">
           {tab === "rooms" && (
             <div className="space-y-5">
+              {/* Building Floors Manager */}
+              <section>
+                <div className="mb-2.5 flex items-center justify-between">
+                  <h3 className="text-[11px] font-semibold text-white/85">
+                    Building Floors
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => addFloor()}
+                    className="inline-flex items-center gap-1 rounded-md bg-[#860239] px-2 py-1 text-[10px] font-medium text-[#DCEBFA] transition hover:bg-[#ad084d]"
+                  >
+                    <Plus size={11} /> Add Floor
+                  </button>
+                </div>
+                <div className="space-y-1.5">
+                  {floors.map((fl) => {
+                    const active = fl.id === activeFloorId;
+                    return (
+                      <div
+                        key={fl.id}
+                        className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-2 transition ${
+                          active
+                            ? "border-[#f8be38]/70 bg-[#f8be38]/10"
+                            : "border-white/10 bg-white/[0.03] hover:border-white/25"
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setActiveFloorId(fl.id)}
+                          className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                            active
+                              ? "bg-[#f8be38] text-[#21151B]"
+                              : "bg-white/10 text-[#BFD8EF]"
+                          }`}
+                        >
+                          L{fl.level}
+                        </button>
+                        <input
+                          value={fl.name}
+                          onChange={(e) => renameFloor(fl.id, e.target.value)}
+                          onFocus={() => setActiveFloorId(fl.id)}
+                          className="min-w-0 flex-1 bg-transparent text-xs font-medium text-white outline-none"
+                        />
+                        {floors.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => deleteFloor(fl.id)}
+                            title="Delete floor"
+                            className="rounded p-1 text-white/40 hover:bg-red-500/15 hover:text-red-300"
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+
               {/* Project Rooms List */}
               <section>
                 <div className="mb-2.5 flex items-center justify-between">
@@ -404,56 +463,35 @@ const StudioSidebar = () => {
                 ))}
               </div>
 
-              {/* Thumbnail Grid */}
+              {/* Thumbnail Grid with 3D-Style Object Previews */}
               <div className="grid grid-cols-2 gap-2">
-                {filteredFurniture.map((item) => {
-                  const CatIcon =
-                    item.category === "bedroom"
-                      ? Bed
-                      : item.category === "kitchen"
-                        ? ChefHat
-                        : item.category === "bathroom"
-                          ? Bath
-                          : item.category === "dining"
-                            ? UtensilsCrossed
-                            : item.category === "lighting"
-                              ? Lamp
-                              : item.category === "decor"
-                                ? Flower2
-                                : item.category === "storage"
-                                  ? Box
-                                  : Armchair;
-                  return (
-                    <button
-                      key={item.assetKey}
-                      type="button"
-                      draggable
-                      onDragStart={(e) =>
-                        setDragPayload(e, { kind: "furniture", item })
-                      }
-                      onClick={() => addFurnitureFromCatalog(item)}
-                      title={`${item.name} (${item.width}×${item.depth}×${item.height} ft) — Drag into 2D/3D or click`}
-                      className="group relative flex cursor-grab flex-col items-center rounded-lg border border-white/10 bg-white/[0.03] p-2.5 text-center transition hover:border-[#f8be38]/70 hover:bg-[#860239]/20 active:cursor-grabbing"
-                    >
-                      <GripVertical
-                        size={12}
-                        className="absolute top-2 right-1.5 text-white/20 group-hover:text-[#f8be38]"
-                      />
-                      <div
-                        className="mb-2 flex h-11 w-full items-center justify-center rounded-md border border-white/12"
-                        style={{ backgroundColor: `${item.defaultColor}30` }}
-                      >
-                        <CatIcon size={20} style={{ color: item.defaultColor }} />
-                      </div>
-                      <p className="w-full truncate text-[11px] font-medium text-white/90">
-                        {item.name}
-                      </p>
-                      <p className="mt-0.5 text-[10px] text-white/45">
-                        {item.width} × {item.depth} ft
-                      </p>
-                    </button>
-                  );
-                })}
+                {filteredFurniture.map((item) => (
+                  <button
+                    key={item.assetKey}
+                    type="button"
+                    draggable
+                    onDragStart={(e) =>
+                      setDragPayload(e, { kind: "furniture", item })
+                    }
+                    onClick={() => addFurnitureFromCatalog(item)}
+                    title={`${item.name} (${item.width}×${item.depth}×${item.height} ft) — Drag into 2D/3D or click`}
+                    className="group relative flex cursor-grab flex-col items-center rounded-lg border border-white/10 bg-white/[0.03] p-2 text-center transition hover:border-[#f8be38]/70 hover:bg-[#860239]/20 active:cursor-grabbing"
+                  >
+                    <GripVertical
+                      size={11}
+                      className="absolute top-1.5 right-1.5 text-white/20 group-hover:text-[#f8be38]"
+                    />
+                    <div className="mb-1.5 flex w-full items-center justify-center rounded-md bg-black/15 p-1">
+                      <FurniturePreview3D item={item} />
+                    </div>
+                    <p className="w-full truncate text-[11px] font-medium text-white/90">
+                      {item.name}
+                    </p>
+                    <p className="mt-0.5 text-[10px] text-white/45">
+                      {item.width} × {item.depth} ft
+                    </p>
+                  </button>
+                ))}
               </div>
 
               {/* Upload Custom 3D Model */}

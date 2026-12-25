@@ -31,26 +31,48 @@
 }
 .studio-light [class*="bg-[#1"],
 .studio-light [class*="bg-[#21151B]"],
-.studio-light [class*="bg-[#2a2126]"] {
-  background-color: #f5f2ee !important;
+.studio-light [class*="bg-[#2a2126]"],
+.studio-light [class*="bg-white/["] {
+  background-color: #f3efe9 !important;
   color: #21151b !important;
 }
-.studio-light [class*="text-white"] {
-  color: #21151b !important;
+.studio-light [class*="text-white"],
+.studio-light p,
+.studio-light span,
+.studio-light h1,
+.studio-light h2,
+.studio-light h3,
+.studio-light label,
+.studio-light button {
+  color: #21151b;
 }
 .studio-light [class*="text-[#DCEBFA]"],
 .studio-light [class*="text-[#BFD8EF]"] {
-  color: #443c40 !important;
+  color: #3d3338 !important;
+}
+.studio-light [class*="text-[#f8be38]"] {
+  color: #9e6c00 !important;
+}
+.studio-light [class*="bg-[#f8be38]"],
+.studio-light [class*="bg-[#860239]"] {
+  color: #21151b !important;
+}
+.studio-light [class*="bg-[#860239]"] {
+  color: #ffffff !important;
 }
 .studio-light [class*="border-white"] {
-  border-color: rgba(33, 21, 27, 0.14) !important;
+  border-color: rgba(33, 21, 27, 0.16) !important;
 }
 .studio-light input,
 .studio-light select,
 .studio-light textarea {
   background-color: #ffffff !important;
   color: #21151b !important;
-  border-color: rgba(33, 21, 27, 0.18) !important;
+  border-color: rgba(33, 21, 27, 0.2) !important;
+}
+.studio-light input::placeholder,
+.studio-light textarea::placeholder {
+  color: rgba(33, 21, 27, 0.45) !important;
 }
 .studio-light .studio-accent-btn {
   background-color: #860239 !important;

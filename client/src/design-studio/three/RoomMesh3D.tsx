@@ -6,6 +6,7 @@ import { FurnitureModel3D } from "./FurnitureModel3D";
 
 interface RoomMesh3DProps {
   room: Room;
+  elevationY?: number;
   allRooms?: Room[];
   selectedElementIds: string[];
   editingObjectId3D?: string | null;
@@ -37,6 +38,7 @@ interface WallPiece {
 
 export function RoomMesh3D({
   room,
+  elevationY = 0,
   allRooms = [],
   selectedElementIds,
   editingObjectId3D = null,
@@ -151,20 +153,24 @@ export function RoomMesh3D({
 
     const openings = showOpenings
       ? [
-          ...room.doors.map((d) => ({
-            id: d.id,
-            offset: d.offset,
-            width: d.width,
-            bottom: 0,
-            top: Math.min(wallH, d.height || 7),
-          })),
-          ...room.windows.map((w) => ({
-            id: w.id,
-            offset: w.offset,
-            width: w.width,
-            bottom: Math.min(wallH - 1, w.sillHeight ?? 2.8),
-            top: Math.min(wallH, (w.sillHeight ?? 2.8) + (w.height || 4.5)),
-          })),
+          ...room.doors
+            .filter((d) => d.wall === side)
+            .map((d) => ({
+              id: d.id,
+              offset: d.offset,
+              width: d.width,
+              bottom: 0,
+              top: Math.min(wallH, d.height || 7),
+            })),
+          ...room.windows
+            .filter((w) => w.wall === side)
+            .map((w) => ({
+              id: w.id,
+              offset: w.offset,
+              width: w.width,
+              bottom: Math.min(wallH - 1, w.sillHeight ?? 2.8),
+              top: Math.min(wallH, (w.sillHeight ?? 2.8) + (w.height || 4.5)),
+            })),
           ...mergedOpenings,
         ].sort((a, b) => a.offset - b.offset)
       : [];
@@ -367,7 +373,7 @@ export function RoomMesh3D({
   };
 
   return (
-    <group>
+    <group position={[0, elevationY, 0]}>
       {/* Floor slab */}
       <mesh
         position={[rx + room.width / 2, -0.1, rz + room.height / 2]}

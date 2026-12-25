@@ -130,6 +130,7 @@ export interface WindowOpening {
 
 export interface Room {
   id: string;
+  floorId?: string;
   name: string;
   x: number; // ft world position
   y: number; // ft world position
@@ -226,8 +227,16 @@ export interface ProjectSettings {
   textureRotation: number;
 }
 
+export interface BuildingFloor {
+  id: string;
+  name: string;
+  level: number; // 0 = Ground, 1 = First, etc.
+  elevationY: number; // vertical offset in feet
+}
+
 export interface ProjectSnapshot {
   projectName: string;
+  floors?: BuildingFloor[];
   rooms: Room[];
   customWalls: CustomWall[];
   annotations: MeasurementAnnotation[];

@@ -173,6 +173,10 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
 
   const {
     rooms,
+    floors,
+    activeFloorId,
+    showAllFloors3D,
+    setShowAllFloors3D,
     room: activeRoom,
     customWalls,
     selectedElementId,
@@ -561,37 +565,54 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
         />
 
         {settings.layers.rooms &&
-          rooms.map((room) => (
-            <RoomMesh3D
-              key={room.id}
-              room={room}
-              allRooms={rooms}
-              selectedElementIds={selectedElementIds}
-              editingObjectId3D={editingObjectId3D}
-              transformMode={transformMode}
-              onSelect={setSelectedElement}
-              onDoubleClickFurniture={(id) => {
-                setSelectedElement(id);
-                setEditingObjectId3D(id);
-              }}
-              onStartFurnitureDrag={(roomId, furnitureId, offsetX, offsetZ) =>
-                setDirectDrag({ kind: "furniture", roomId, id: furnitureId, offsetX, offsetZ })
-              }
-              onStartRoomDrag={(roomId, offsetX, offsetZ) =>
-                setDirectDrag({ kind: "room", id: roomId, offsetX, offsetZ })
-              }
-              onCommitFurnitureTransform={(id, updates) =>
-                updateFurniture(id, updates as never)
-              }
-              onDraggingChange={setGizmoDragging}
-              showCeiling={settings.showCeiling}
-              showOpenings={settings.layers.openings}
-              showFurniture={settings.layers.furniture}
-              showWalls={settings.layers.walls}
-              textureScale={settings.textureScale}
-              textureRotation={settings.textureRotation}
-            />
-          ))}
+          rooms
+            .filter(
+              (r) =>
+                showAllFloors3D ||
+                (r.floorId ?? "floor-ground") === activeFloorId
+            )
+            .map((room) => {
+              const floorObj = floors.find(
+                (f) => f.id === (room.floorId ?? "floor-ground")
+              );
+              const elevationY = floorObj?.elevationY ?? 0;
+              return (
+                <RoomMesh3D
+                  key={room.id}
+                  room={room}
+                  elevationY={elevationY}
+                  allRooms={rooms.filter(
+                    (other) =>
+                      (other.floorId ?? "floor-ground") ===
+                      (room.floorId ?? "floor-ground")
+                  )}
+                  selectedElementIds={selectedElementIds}
+                  editingObjectId3D={editingObjectId3D}
+                  transformMode={transformMode}
+                  onSelect={setSelectedElement}
+                  onDoubleClickFurniture={(id) => {
+                    setSelectedElement(id);
+                    setEditingObjectId3D(id);
+                  }}
+                  onStartFurnitureDrag={(roomId, furnitureId, offsetX, offsetZ) =>
+                    setDirectDrag({ kind: "furniture", roomId, id: furnitureId, offsetX, offsetZ })
+                  }
+                  onStartRoomDrag={(roomId, offsetX, offsetZ) =>
+                    setDirectDrag({ kind: "room", id: roomId, offsetX, offsetZ })
+                  }
+                  onCommitFurnitureTransform={(id, updates) =>
+                    updateFurniture(id, updates as never)
+                  }
+                  onDraggingChange={setGizmoDragging}
+                  showCeiling={settings.showCeiling}
+                  showOpenings={settings.layers.openings}
+                  showFurniture={settings.layers.furniture}
+                  showWalls={settings.layers.walls}
+                  textureScale={settings.textureScale}
+                  textureRotation={settings.textureRotation}
+                />
+              );
+            })}
 
         {settings.layers.walls &&
           customWalls.map((wall) => {
@@ -742,14 +763,28 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
         >
           <Eye size={12} />
         </button>
+        {floors.length > 1 && (
+          <button
+            type="button"
+            onClick={() => setShowAllFloors3D(!showAllFloors3D)}
+            title="Toggle All Floors / Active Floor"
+            className={`rounded px-2 py-1 text-[10px] font-medium transition ${
+              showAllFloors3D
+                ? "bg-[#67b3ff]/20 text-[#67b3ff]"
+                : "text-white/65 hover:bg-white/10"
+            }`}
+          >
+            {showAllFloors3D ? "All Floors" : "This Floor"}
+          </button>
+        )}
         <button
           type="button"
           onClick={recenterBuilding}
           title="Re-center Building on Grid"
-          className="flex items-center gap-1 rounded px-2 py-1 text-[10px] font-medium text-[#f8be38] transition hover:bg-[#f8be38]/15"
+          aria-label="Re-center Building"
+          className="rounded p-1 text-[#f8be38] transition hover:bg-[#f8be38]/15"
         >
           <Crosshair size={13} />
-          <span className="hidden sm:inline">Re-center</span>
         </button>
         <button
           type="button"

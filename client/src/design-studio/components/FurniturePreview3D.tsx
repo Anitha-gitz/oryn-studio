@@ -1,0 +1,146 @@
+import type { FurnitureCatalogItem } from "../types/design.types";
+
+/**
+ * Lightweight isometric 3D-shaded architectural preview matching the real
+ * 3D furniture models in the viewport — zero extra WebGL contexts so dozens
+ * of library cards render crisply and instantaneously on desktop & mobile.
+ */
+export function FurniturePreview3D({ item }: { item: FurnitureCatalogItem }) {
+  const c = item.defaultColor;
+
+  return (
+    <svg
+      viewBox="0 0 80 56"
+      className="h-12 w-full"
+      aria-hidden="true"
+    >
+      {/* Subtle studio shadow */}
+      <ellipse cx="40" cy="46" rx="26" ry="6" fill="rgba(0,0,0,0.28)" />
+
+      {item.shape === "sofa" && (
+        <g>
+          {/* Backrest */}
+          <polygon points="16,22 52,14 64,20 28,28" fill={c} stroke="rgba(255,255,255,0.2)" strokeWidth="0.6" />
+          <polygon points="16,22 28,28 28,40 16,34" fill={c} opacity="0.72" />
+          {/* Seat */}
+          <polygon points="20,30 56,22 66,27 30,35" fill={c} stroke="rgba(255,255,255,0.25)" strokeWidth="0.7" />
+          <polygon points="20,30 30,35 30,43 20,38" fill={c} opacity="0.65" />
+          <polygon points="30,35 66,27 66,35 30,43" fill={c} opacity="0.82" />
+          {/* Gold legs */}
+          <line x1="23" y1="39" x2="23" y2="45" stroke="#f8be38" strokeWidth="1.6" />
+          <line x1="33" y1="42" x2="33" y2="47" stroke="#f8be38" strokeWidth="1.6" />
+          <line x1="62" y1="35" x2="62" y2="41" stroke="#f8be38" strokeWidth="1.6" />
+        </g>
+      )}
+
+      {item.shape === "armchair" && (
+        <g>
+          <polygon points="26,20 48,16 54,20 32,24" fill={c} />
+          <polygon points="26,20 32,24 32,37 26,33" fill={c} opacity="0.7" />
+          <polygon points="28,30 48,26 56,30 36,34" fill={c} stroke="rgba(255,255,255,0.25)" strokeWidth="0.6" />
+          <polygon points="36,34 56,30 56,39 36,43" fill={c} opacity="0.85" />
+          <line x1="30" y1="40" x2="30" y2="46" stroke="#5c4233" strokeWidth="1.6" />
+          <line x1="53" y1="39" x2="53" y2="45" stroke="#5c4233" strokeWidth="1.6" />
+        </g>
+      )}
+
+      {item.shape === "bed" && (
+        <g>
+          {/* Headboard */}
+          <polygon points="18,16 52,10 56,12 22,18" fill="#6d5660" />
+          <polygon points="18,16 22,18 22,36 18,34" fill="#533f48" />
+          {/* Mattress */}
+          <polygon points="20,28 54,22 66,28 32,34" fill={c} stroke="rgba(255,255,255,0.2)" strokeWidth="0.6" />
+          <polygon points="20,28 32,34 32,42 20,36" fill={c} opacity="0.7" />
+          <polygon points="32,34 66,28 66,36 32,42" fill="#594235" />
+          {/* Pillows */}
+          <polygon points="24,25 36,23 41,25 29,27" fill="#F8F7F5" />
+          <polygon points="38,22 50,20 55,22 43,24" fill="#F8F7F5" />
+        </g>
+      )}
+
+      {(item.shape === "table" || item.shape === "coffee-table") && (
+        <g>
+          <polygon points="16,28 48,20 66,28 34,36" fill={c} stroke="rgba(255,255,255,0.25)" strokeWidth="0.7" />
+          <polygon points="16,28 34,36 34,39 16,31" fill={c} opacity="0.72" />
+          <polygon points="34,36 66,28 66,31 34,39" fill={c} opacity="0.85" />
+          <line x1="20" y1="32" x2="20" y2="45" stroke={item.shape === "coffee-table" ? "#f8be38" : "#59402e"} strokeWidth="1.8" />
+          <line x1="34" y1="38" x2="34" y2="48" stroke={item.shape === "coffee-table" ? "#f8be38" : "#59402e"} strokeWidth="1.8" />
+          <line x1="62" y1="31" x2="62" y2="43" stroke={item.shape === "coffee-table" ? "#f8be38" : "#59402e"} strokeWidth="1.8" />
+        </g>
+      )}
+
+      {item.shape === "chair" && (
+        <g>
+          <polygon points="30,12 46,9 49,11 33,14" fill={c} />
+          <polygon points="30,12 33,14 33,29 30,27" fill={c} opacity="0.7" />
+          <polygon points="28,28 46,24 54,28 36,32" fill={c} stroke="rgba(255,255,255,0.2)" strokeWidth="0.6" />
+          <line x1="30" y1="31" x2="30" y2="44" stroke="#4a382c" strokeWidth="1.5" />
+          <line x1="38" y1="33" x2="38" y2="46" stroke="#4a382c" strokeWidth="1.5" />
+          <line x1="51" y1="29" x2="51" y2="42" stroke="#4a382c" strokeWidth="1.5" />
+        </g>
+      )}
+
+      {(item.shape === "wardrobe" || item.shape === "cabinet" || item.shape === "bookshelf" || item.shape === "fridge") && (
+        <g>
+          <polygon points="26,10 46,6 58,12 38,16" fill={c} stroke="rgba(255,255,255,0.2)" strokeWidth="0.6" />
+          <polygon points="26,10 38,16 38,44 26,38" fill={c} opacity="0.68" />
+          <polygon points="38,16 58,12 58,40 38,44" fill={c} opacity="0.88" stroke="rgba(0,0,0,0.2)" strokeWidth="0.6" />
+          <line x1="48" y1="14" x2="48" y2="42" stroke="rgba(0,0,0,0.35)" strokeWidth="0.8" />
+          <circle cx="46" cy="28" r="1.2" fill="#f8be38" />
+          <circle cx="50" cy="27" r="1.2" fill="#f8be38" />
+        </g>
+      )}
+
+      {item.shape === "tv-unit" && (
+        <g>
+          <polygon points="16,32 50,24 66,30 32,38" fill={c} />
+          <polygon points="16,32 32,38 32,44 16,38" fill={c} opacity="0.68" />
+          <polygon points="32,38 66,30 66,36 32,44" fill={c} opacity="0.86" />
+          {/* Screen */}
+          <polygon points="24,14 54,8 56,9 26,15" fill="#1f1f24" />
+          <polygon points="24,14 54,8 54,23 24,29" fill="#18181b" stroke="#67b3ff" strokeOpacity="0.4" strokeWidth="0.7" />
+        </g>
+      )}
+
+      {(item.shape === "kitchen-counter" || item.shape === "vanity" || item.shape === "bathtub" || item.shape === "toilet") && (
+        <g>
+          <polygon points="18,26 48,18 64,24 34,32" fill="#F0EDE8" stroke="rgba(255,255,255,0.25)" strokeWidth="0.6" />
+          <polygon points="18,26 34,32 34,43 18,37" fill={c} opacity="0.7" />
+          <polygon points="34,32 64,24 64,35 34,43" fill={c} opacity="0.9" />
+          {item.shape === "bathtub" && (
+            <polygon points="24,26 46,20 58,24 36,30" fill="#BFD8EF" opacity="0.8" />
+          )}
+        </g>
+      )}
+
+      {(item.shape === "lamp-floor" || item.shape === "lamp-table" || item.shape === "chandelier") && (
+        <g>
+          <line x1="40" y1="20" x2="40" y2="44" stroke="#f8be38" strokeWidth="2" />
+          <ellipse cx="40" cy="44" rx="8" ry="3" fill="#443c40" />
+          <polygon points="30,10 50,10 54,22 26,22" fill="#fff0c4" stroke="#f8be38" strokeWidth="0.9" />
+          <ellipse cx="40" cy="10" rx="10" ry="3" fill="#ffe091" />
+        </g>
+      )}
+
+      {item.shape === "plant" && (
+        <g>
+          <polygon points="32,32 48,32 45,45 35,45" fill="#d8cfc4" />
+          <line x1="40" y1="22" x2="40" y2="33" stroke="#5b4636" strokeWidth="2" />
+          <circle cx="40" cy="18" r="10" fill={c} />
+          <circle cx="33" cy="22" r="7" fill="#5a7f56" />
+          <circle cx="47" cy="21" r="6" fill="#3d5e3d" />
+        </g>
+      )}
+
+      {(item.shape === "rug" || item.shape === "artwork") && (
+        <g>
+          <polygon points="14,30 48,20 68,28 34,38" fill={c} stroke="#f8be38" strokeOpacity="0.45" strokeWidth="1" />
+          <polygon points="22,30 46,23 59,28 35,35" fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth="0.7" />
+        </g>
+      )}
+    </svg>
+  );
+}
+
+export default FurniturePreview3D;

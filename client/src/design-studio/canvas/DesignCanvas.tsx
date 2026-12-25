@@ -25,6 +25,7 @@ const DesignCanvas = ({ stageRef }: DesignCanvasProps) => {
     theme,
     activeTool,
     rooms,
+    activeFloorId,
     customWalls,
     annotations,
     settings,
@@ -51,11 +52,15 @@ const DesignCanvas = ({ stageRef }: DesignCanvasProps) => {
   const [draftStart, setDraftStart] = useState<{ x: number; y: number } | null>(null);
   const [draftCursor, setDraftCursor] = useState<{ x: number; y: number } | null>(null);
 
+  const visibleRooms = rooms.filter(
+    (r) => (r.floorId ?? "floor-ground") === activeFloorId
+  );
+
   const handleDrop2D = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     setIsDragOver(false);
     const payload = getDragPayload(e);
-    const activeRoom = rooms[0];
+    const activeRoom = visibleRooms[0] ?? rooms[0];
     if (!payload || !activeRoom || !effectiveStageRef.current) return;
 
     const stageBox = effectiveStageRef.current.container().getBoundingClientRect();
@@ -370,9 +375,9 @@ const DesignCanvas = ({ stageRef }: DesignCanvasProps) => {
             />
             {gridLines}
 
-            {/* Rooms */}
+            {/* Rooms on active floor */}
             {settings.layers.rooms &&
-              rooms.map((room) => {
+              visibleRooms.map((room) => {
                 const rx = ORIGIN_X + room.x * SCALE;
                 const ry = ORIGIN_Y + room.y * SCALE;
                 const rw = room.width * SCALE;
