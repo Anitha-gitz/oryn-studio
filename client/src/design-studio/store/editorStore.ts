@@ -331,6 +331,7 @@ interface EditorState {
   lastSavedAt: string | null;
 
   viewMode: ViewMode;
+  theme: "dark" | "light";
   cameraPreset: CameraPreset;
   cameraResetTrigger: number;
   transformMode: "translate" | "rotate" | "scale";
@@ -359,6 +360,7 @@ interface EditorState {
   setProjectMeta: (meta: { id?: string | null; name?: string; saveStatus?: EditorState["saveStatus"]; lastSavedAt?: string | null }) => void;
   setProjectName: (name: string) => void;
   setViewMode: (mode: ViewMode) => void;
+  toggleTheme: () => void;
   setCameraPreset: (preset: CameraPreset) => void;
   triggerCameraReset: () => void;
   recenterBuilding: () => void;
@@ -448,6 +450,7 @@ export const useEditorStore = create<EditorState>()(
       lastSavedAt: null,
 
       viewMode: "split",
+      theme: "dark",
       cameraPreset: "perspective",
       cameraResetTrigger: 0,
       transformMode: "translate",
@@ -486,6 +489,8 @@ export const useEditorStore = create<EditorState>()(
         })),
 
       setViewMode: (viewMode) => set({ viewMode }),
+      toggleTheme: () =>
+        set((state) => ({ theme: state.theme === "dark" ? "light" : "dark" })),
       setCameraPreset: (cameraPreset) => set({ cameraPreset }),
       triggerCameraReset: () =>
         set((state) => ({
@@ -1192,6 +1197,7 @@ export const useEditorStore = create<EditorState>()(
         annotations: state.annotations,
         settings: state.settings,
         viewMode: state.viewMode,
+        theme: state.theme,
       }),
     }
   )

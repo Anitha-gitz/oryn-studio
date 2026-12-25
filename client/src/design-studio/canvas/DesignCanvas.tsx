@@ -14,14 +14,15 @@ interface DesignCanvasProps {
 }
 
 const SCALE = 26; // pixels per foot at zoom = 1
-const ORIGIN_X = 180;
-const ORIGIN_Y = 140;
-const CANVAS_W = 1400;
-const CANVAS_H = 900;
+const ORIGIN_X = 420;
+const ORIGIN_Y = 300;
+const CANVAS_W = 2000;
+const CANVAS_H = 1400;
 
 const DesignCanvas = ({ stageRef }: DesignCanvasProps) => {
   const {
     zoom,
+    theme,
     activeTool,
     rooms,
     customWalls,
@@ -194,8 +195,8 @@ const DesignCanvas = ({ stageRef }: DesignCanvasProps) => {
         <Line
           key={`v-${x}`}
           points={[x, 0, x, CANVAS_H]}
-          stroke="#DCEBFA"
-          strokeOpacity={isMajor ? 0.08 : 0.032}
+          stroke={theme === "light" ? "#21151B" : "#DCEBFA"}
+          strokeOpacity={isMajor ? (theme === "light" ? 0.11 : 0.08) : (theme === "light" ? 0.045 : 0.032)}
           strokeWidth={isMajor ? 1 : 0.6}
           listening={false}
         />
@@ -207,8 +208,8 @@ const DesignCanvas = ({ stageRef }: DesignCanvasProps) => {
         <Line
           key={`h-${y}`}
           points={[0, y, CANVAS_W, y]}
-          stroke="#DCEBFA"
-          strokeOpacity={isMajor ? 0.08 : 0.032}
+          stroke={theme === "light" ? "#21151B" : "#DCEBFA"}
+          strokeOpacity={isMajor ? (theme === "light" ? 0.11 : 0.08) : (theme === "light" ? 0.045 : 0.032)}
           strokeWidth={isMajor ? 1 : 0.6}
           listening={false}
         />
@@ -365,7 +366,7 @@ const DesignCanvas = ({ stageRef }: DesignCanvasProps) => {
               y={0}
               width={CANVAS_W}
               height={CANVAS_H}
-              fill="#2a2126"
+              fill={theme === "light" ? "#EFECE7" : "#2a2126"}
             />
             {gridLines}
 

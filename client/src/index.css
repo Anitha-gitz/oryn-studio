@@ -12,6 +12,52 @@
 }
 
 /* ========================================
+   DESIGN STUDIO LIGHT THEME OVERRIDE
+======================================== */
+.studio-light {
+  background: #f5f2ee !important;
+  color: #21151b !important;
+}
+.studio-light header,
+.studio-light nav,
+.studio-light aside,
+.studio-light .studio-bar {
+  background: #ffffff !important;
+  color: #21151b !important;
+  border-color: rgba(33, 21, 27, 0.12) !important;
+}
+.studio-light .studio-panel-surface {
+  background: #f5f2ee !important;
+}
+.studio-light [class*="bg-[#1"],
+.studio-light [class*="bg-[#21151B]"],
+.studio-light [class*="bg-[#2a2126]"] {
+  background-color: #f5f2ee !important;
+  color: #21151b !important;
+}
+.studio-light [class*="text-white"] {
+  color: #21151b !important;
+}
+.studio-light [class*="text-[#DCEBFA]"],
+.studio-light [class*="text-[#BFD8EF]"] {
+  color: #443c40 !important;
+}
+.studio-light [class*="border-white"] {
+  border-color: rgba(33, 21, 27, 0.14) !important;
+}
+.studio-light input,
+.studio-light select,
+.studio-light textarea {
+  background-color: #ffffff !important;
+  color: #21151b !important;
+  border-color: rgba(33, 21, 27, 0.18) !important;
+}
+.studio-light .studio-accent-btn {
+  background-color: #860239 !important;
+  color: #f8f7f5 !important;
+}
+
+/* ========================================
    1. GLOBAL BRAND DESIGN TOKENS
 ======================================== */
 

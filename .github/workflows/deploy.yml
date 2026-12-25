@@ -37,7 +37,11 @@ jobs:
       - name: Build production bundle
         env:
           VITE_BASE: /oryn-studio/
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
         run: npm run build
+
+      - name: Add SPA fallback for GitHub Pages routes
+        run: cp dist/index.html dist/404.html
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

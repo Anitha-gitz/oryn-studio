@@ -27,6 +27,8 @@ import {
   PanelRightClose,
   PanelRightOpen,
   Crosshair,
+  Sun,
+  Moon,
 } from "lucide-react";
 import HelpGuideModal from "../components/HelpGuideModal";
 import { useEditorStore } from "../store/editorStore";
@@ -50,6 +52,8 @@ const DesignStudio = () => {
     saveStatus,
     lastSavedAt,
     viewMode,
+    theme,
+    toggleTheme,
     activeTool,
     zoom,
     rooms,
@@ -403,7 +407,11 @@ const DesignStudio = () => {
   ];
 
   return (
-    <div className="flex h-screen h-dvh flex-col overflow-hidden bg-[#21151B] text-white">
+    <div
+      className={`flex h-screen h-dvh flex-col overflow-hidden bg-[#21151B] text-white ${
+        theme === "light" ? "studio-light" : ""
+      }`}
+    >
       {/* Header */}
       <header className="z-20 flex h-14 shrink-0 items-center justify-between border-b border-white/10 bg-[#170e13] px-3 sm:px-5">
         <div className="flex min-w-0 items-center gap-3">
@@ -463,6 +471,16 @@ const DesignStudio = () => {
 
         {/* Right Header Controls */}
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            title={theme === "dark" ? "Switch to Light Theme" : "Switch to Dark Theme"}
+            aria-label="Toggle Light/Dark theme"
+            className="flex items-center justify-center rounded-md border border-white/15 p-2 text-white/70 transition hover:border-[#f8be38] hover:text-[#f8be38]"
+          >
+            {theme === "dark" ? <Sun size={14} /> : <Moon size={14} />}
+          </button>
+
           <button
             type="button"
             onClick={() => setShowHelp(true)}

@@ -1,5 +1,6 @@
 
 import { motion } from 'motion/react';
+import { Link } from 'react-router-dom';
 import { ArrowUpRight, ArrowDown } from 'lucide-react';
 
 function Hero() {
@@ -94,19 +95,19 @@ function Hero() {
         >
 
           {/* Primary CTA */}
-          <motion.a
-            href="/design-studio"
-            whileHover={{ y: -4 }}
-            whileTap={{ scale: 0.97 }}
-            className="hero-primary group w-full sm:w-auto inline-flex items-center justify-center gap-4 px-7 sm:px-8 py-4 text-sm"
-          >
-            Open 3D Design Studio
+          <motion.div whileHover={{ y: -3 }} whileTap={{ scale: 0.98 }} className="w-full sm:w-auto">
+            <Link
+              to="/design-studio"
+              className="hero-primary group w-full sm:w-auto inline-flex items-center justify-center gap-3 px-7 sm:px-8 py-3.5 text-sm"
+            >
+              Open 3D Design Studio
 
-            <ArrowUpRight
-              size={17}
-              className="transition-transform duration-300 group-hover:translate-x-1 group-hover:-translate-y-1"
-            />
-          </motion.a>
+              <ArrowUpRight
+                size={16}
+                className="transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+              />
+            </Link>
+          </motion.div>
 
           {/* Secondary CTA */}
           <motion.a

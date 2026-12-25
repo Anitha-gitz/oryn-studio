@@ -1,5 +1,6 @@
 
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowUpRight, Menu, X } from "lucide-react";
 
@@ -7,7 +8,7 @@ const navLinks = [
   { name: "Home", href: "#home" },
   { name: "About", href: "#about" },
   { name: "Services", href: "#services" },
-  { name: "Design Studio", href: "/design-studio" },
+  { name: "Design Studio", href: "/design-studio", isRoute: true },
   { name: "Contact", href: "#contact" },
 ];
 
@@ -51,15 +52,17 @@ export default function Navbar() {
 
         {/* Desktop Navigation */}
         <nav className="nav-links-tab" aria-label="Main navigation">
-          {navLinks.map((link) => (
-            <a
-              key={link.name}
-              href={link.href}
-              className="nav-tab-link"
-            >
-              {link.name}
-            </a>
-          ))}
+          {navLinks.map((link) =>
+            link.isRoute ? (
+              <Link key={link.name} to={link.href} className="nav-tab-link">
+                {link.name}
+              </Link>
+            ) : (
+              <a key={link.name} href={link.href} className="nav-tab-link">
+                {link.name}
+              </a>
+            )
+          )}
         </nav>
 
         {/* CTA */}
@@ -92,18 +95,32 @@ export default function Navbar() {
             aria-label="Mobile navigation"
           >
             {navLinks.map((link, index) => (
-              <motion.a
+              <motion.div
                 key={link.name}
-                href={link.href}
-                className="mobile-nav-link"
                 initial={{ opacity: 0, x: -10 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: index * 0.04 }}
-                onClick={() => setMenuOpen(false)}
               >
-                {link.name}
-                <ArrowUpRight size={16} />
-              </motion.a>
+                {link.isRoute ? (
+                  <Link
+                    to={link.href}
+                    className="mobile-nav-link"
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    {link.name}
+                    <ArrowUpRight size={16} />
+                  </Link>
+                ) : (
+                  <a
+                    href={link.href}
+                    className="mobile-nav-link"
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    {link.name}
+                    <ArrowUpRight size={16} />
+                  </a>
+                )}
+              </motion.div>
             ))}
 
             <a
