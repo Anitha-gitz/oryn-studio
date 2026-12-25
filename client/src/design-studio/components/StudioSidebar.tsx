@@ -30,8 +30,10 @@ import type {
   FurnitureCategory,
   LayerVisibility,
   MaterialCategory,
+  RoofStyle,
   UnitSystem,
 } from "../types/design.types";
+import CustomColorPicker from "./CustomColorPicker";
 import { formatArea, fromFeet, toFeet } from "../utils/units";
 import { setDragPayload } from "../utils/dragPayload";
 import HelpTip from "./HelpTip";
@@ -60,6 +62,9 @@ const StudioSidebar = () => {
     addFloor,
     renameFloor,
     deleteFloor,
+    balconies,
+    addBalcony,
+    deleteBalcony,
     activeRoomId,
     selectedElementId,
     settings,
@@ -238,9 +243,9 @@ const StudioSidebar = () => {
                   <button
                     type="button"
                     onClick={() => addFloor()}
-                    className="inline-flex items-center gap-1 rounded-md bg-[#860239] px-2 py-1 text-[10px] font-medium text-[#DCEBFA] transition hover:bg-[#ad084d]"
+                    className="inline-flex items-center gap-1 rounded bg-[#860239] px-2 py-0.5 text-[10px] font-medium text-[#DCEBFA] transition hover:bg-[#ad084d]"
                   >
-                    <Plus size={11} /> Add Floor
+                    <Plus size={10} /> Add Floor
                   </button>
                 </div>
                 <div className="space-y-1.5">
@@ -380,10 +385,98 @@ const StudioSidebar = () => {
                 <button
                   type="button"
                   onClick={handleCreateRoom}
-                  className="flex w-full items-center justify-center gap-1.5 rounded-md bg-[#f8be38] py-2 text-xs font-semibold text-[#21151B] transition hover:bg-[#ffcf5d]"
+                  className="flex h-6 w-full items-center justify-center gap-1 rounded bg-[#f8be38] px-2 text-[10px] font-semibold text-[#21151B] transition hover:bg-[#ffcf5d]"
                 >
-                  <Plus size={14} /> Create Room
+                  <Plus size={11} /> Create Room
                 </button>
+              </section>
+
+              {/* Balconies */}
+              <section className="rounded-lg border border-white/10 bg-white/[0.03] p-2.5">
+                <div className="mb-2 flex items-center justify-between">
+                  <h3 className="text-[11px] font-semibold text-white/85">
+                    Balconies ({balconies.filter((b) => b.floorId === activeFloorId).length})
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => addBalcony()}
+                    className="inline-flex h-5 items-center gap-1 rounded bg-[#860239] px-2 text-[9px] font-medium text-[#DCEBFA] transition hover:bg-[#ad084d]"
+                  >
+                    <Plus size={10} /> Add
+                  </button>
+                </div>
+                {balconies
+                  .filter((b) => b.floorId === activeFloorId)
+                  .map((b) => (
+                    <div
+                      key={b.id}
+                      className="mb-1 flex items-center justify-between rounded border border-white/10 bg-white/[0.02] px-2 py-1"
+                    >
+                      <span className="truncate text-[10px] text-white/80">
+                        {b.name} · {b.width}×{b.depth} ft
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => deleteBalcony(b.id)}
+                        className="text-white/40 hover:text-red-300"
+                      >
+                        <Trash2 size={11} />
+                      </button>
+                    </div>
+                  ))}
+              </section>
+
+              {/* Roof Style Selector */}
+              <section className="rounded-lg border border-white/10 bg-white/[0.03] p-2.5">
+                <h3 className="mb-2 text-[11px] font-semibold text-white/85">
+                  3D Roof Style
+                </h3>
+                <div className="no-scrollbar mb-2 flex gap-1 overflow-x-auto pb-0.5">
+                  {(["none", "flat", "gable", "hip", "shed"] as RoofStyle[]).map(
+                    (rs) => (
+                      <button
+                        key={rs}
+                        type="button"
+                        onClick={() => updateSettings({ roofStyle: rs })}
+                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-medium capitalize transition ${
+                          settings.roofStyle === rs
+                            ? "bg-[#f8be38] text-[#21151B]"
+                            : "bg-white/[0.06] text-white/70 hover:text-white"
+                        }`}
+                      >
+                        {rs}
+                      </button>
+                    )
+                  )}
+                </div>
+                {settings.roofStyle !== "none" && (
+                  <div className="space-y-2">
+                    <CustomColorPicker
+                      label="Roof Color"
+                      color={settings.roofColor}
+                      onChange={(hex) => updateSettings({ roofColor: hex })}
+                    />
+                    {settings.roofStyle !== "flat" && (
+                      <div>
+                        <div className="mb-0.5 flex justify-between text-[10px] text-white/60">
+                          <span>Roof Height / Pitch</span>
+                          <span className="font-mono">{settings.roofHeight} ft</span>
+                        </div>
+                        <input
+                          type="range"
+                          min="2"
+                          max="10"
+                          step="0.5"
+                          value={settings.roofHeight}
+                          onChange={(e) =>
+                            updateSettings({ roofHeight: Number(e.target.value) })
+                          }
+                          className="w-full accent-[#f8be38]"
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
               </section>
 
               {/* Draggable Doors & Windows */}

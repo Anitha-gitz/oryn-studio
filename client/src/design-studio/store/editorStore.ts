@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type {
+  Balcony,
   BuildingFloor,
   CameraPreset,
   CustomWall,
@@ -39,6 +40,9 @@ const defaultSettings: ProjectSettings = {
   showGrid: true,
   showDimensions: true,
   showCeiling: false,
+  roofStyle: "none",
+  roofColor: "#4A3C42",
+  roofHeight: 4.5,
   lightingPreset: "daylight",
   ambientIntensity: 0.65,
   directionalIntensity: 1.4,
@@ -351,6 +355,7 @@ interface EditorState {
   theme: "dark" | "light";
   cameraPreset: CameraPreset;
   cameraResetTrigger: number;
+  zoom3DCommand: { dir: 1 | -1; seq: number } | null;
   transformMode: "translate" | "rotate" | "scale";
   editingObjectId3D: string | null;
   zoomSelectedTrigger: number;
@@ -363,6 +368,7 @@ interface EditorState {
   floors: BuildingFloor[];
   activeFloorId: string;
   showAllFloors3D: boolean;
+  balconies: Balcony[];
   zoom: number;
 
   rooms: Room[];
@@ -384,6 +390,7 @@ interface EditorState {
   setCameraPreset: (preset: CameraPreset) => void;
   triggerCameraReset: () => void;
   recenterBuilding: () => void;
+  zoomCamera3D: (dir: 1 | -1) => void;
   setTransformMode: (mode: "translate" | "rotate" | "scale") => void;
   setEditingObjectId3D: (id: string | null) => void;
   triggerZoomSelected: () => void;
@@ -398,6 +405,9 @@ interface EditorState {
   addFloor: (name?: string) => void;
   renameFloor: (floorId: string, name: string) => void;
   deleteFloor: (floorId: string) => void;
+  addBalcony: (balcony?: Partial<Omit<Balcony, "id">>) => void;
+  updateBalcony: (id: string, updates: Partial<Omit<Balcony, "id">>) => void;
+  deleteBalcony: (id: string) => void;
   setZoom: (zoom: number) => void;
 
   createRoom: (width: number, height: number, name?: string, offset?: { x: number; y: number }) => void;
@@ -478,6 +488,7 @@ export const useEditorStore = create<EditorState>()(
       theme: "dark",
       cameraPreset: "perspective",
       cameraResetTrigger: 0,
+      zoom3DCommand: null,
       transformMode: "translate",
       editingObjectId3D: null,
       zoomSelectedTrigger: 0,
@@ -490,6 +501,7 @@ export const useEditorStore = create<EditorState>()(
       floors: defaultFloors,
       activeFloorId: "floor-ground",
       showAllFloors3D: true,
+      balconies: [],
       zoom: 1,
 
       rooms: [initialStarter],
@@ -555,6 +567,10 @@ export const useEditorStore = create<EditorState>()(
         set((state) => ({ zoomSelectedTrigger: state.zoomSelectedTrigger + 1 })),
       triggerFitRoom: () =>
         set((state) => ({ fitRoomTrigger: state.fitRoomTrigger + 1 })),
+      zoomCamera3D: (dir) =>
+        set((state) => ({
+          zoom3DCommand: { dir, seq: (state.zoom3DCommand?.seq ?? 0) + 1 },
+        })),
 
       setActiveTool: (activeTool) => set({ activeTool }),
 
@@ -691,12 +707,61 @@ export const useEditorStore = create<EditorState>()(
             floors: remaining,
             activeFloorId: nextFloorId,
             rooms,
+            balconies: state.balconies.filter((b) => b.floorId !== floorId),
             activeRoomId: nextRoom?.id ?? null,
             room: nextRoom,
             selectedElementId: nextRoom?.id ?? null,
             selectedElementIds: nextRoom ? [nextRoom.id] : [],
           };
         }),
+
+      addBalcony: (partial) =>
+        set((state) => {
+          const baseRoom =
+            state.rooms.find((r) => r.id === state.activeRoomId) ??
+            state.rooms.find(
+              (r) => (r.floorId ?? "floor-ground") === state.activeFloorId
+            ) ??
+            state.rooms[0];
+          const w = partial?.width ?? 8;
+          const d = partial?.depth ?? 4;
+          const newBalcony: Balcony = {
+            id: crypto.randomUUID(),
+            floorId: partial?.floorId ?? state.activeFloorId,
+            name: partial?.name ?? `Balcony ${state.balconies.length + 1}`,
+            x: partial?.x ?? (baseRoom ? baseRoom.x + (baseRoom.width - w) / 2 : 0),
+            y: partial?.y ?? (baseRoom ? baseRoom.y + baseRoom.height : 0),
+            width: w,
+            depth: d,
+            rotation: partial?.rotation ?? 0,
+            railingHeight: partial?.railingHeight ?? 3.4,
+            floorColor: partial?.floorColor ?? "#CFC7BD",
+            railingColor: partial?.railingColor ?? "#3D3236",
+          };
+          return {
+            ...pushHistory(state),
+            balconies: [...state.balconies, newBalcony],
+            selectedElementId: newBalcony.id,
+            selectedElementIds: [newBalcony.id],
+          };
+        }),
+
+      updateBalcony: (id, updates) =>
+        set((state) => ({
+          ...pushHistory(state),
+          balconies: state.balconies.map((b) =>
+            b.id === id ? { ...b, ...updates } : b
+          ),
+        })),
+
+      deleteBalcony: (id) =>
+        set((state) => ({
+          ...pushHistory(state),
+          balconies: state.balconies.filter((b) => b.id !== id),
+          selectedElementId:
+            state.selectedElementId === id ? null : state.selectedElementId,
+          selectedElementIds: state.selectedElementIds.filter((x) => x !== id),
+        })),
 
       setZoom: (zoom) => set({ zoom: Math.min(2.5, Math.max(0.4, zoom)) }),
 
@@ -1325,6 +1390,7 @@ export const useEditorStore = create<EditorState>()(
         floors: state.floors,
         activeFloorId: state.activeFloorId,
         showAllFloors3D: state.showAllFloors3D,
+        balconies: state.balconies,
         customWalls: state.customWalls,
         annotations: state.annotations,
         settings: state.settings,

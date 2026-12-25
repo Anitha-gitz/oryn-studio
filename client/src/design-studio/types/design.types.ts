@@ -13,6 +13,22 @@ export type CameraPreset =
 
 export type LightingPreset = "daylight" | "golden" | "evening" | "night";
 
+export type RoofStyle = "none" | "flat" | "gable" | "hip" | "shed";
+
+export interface Balcony {
+  id: string;
+  floorId: string;
+  name: string;
+  x: number; // ft world X
+  y: number; // ft world Y (3D Z)
+  width: number; // ft
+  depth: number; // ft
+  rotation: number; // degrees
+  railingHeight: number; // ft
+  floorColor: string;
+  railingColor: string;
+}
+
 export type EditorTool =
   | "select"
   | "wall"
@@ -217,6 +233,9 @@ export interface ProjectSettings {
   showGrid: boolean;
   showDimensions: boolean;
   showCeiling: boolean;
+  roofStyle: RoofStyle;
+  roofColor: string;
+  roofHeight: number; // ft pitch/rise
   lightingPreset: LightingPreset;
   ambientIntensity: number;
   directionalIntensity: number;
@@ -238,6 +257,7 @@ export interface ProjectSnapshot {
   projectName: string;
   floors?: BuildingFloor[];
   rooms: Room[];
+  balconies?: Balcony[];
   customWalls: CustomWall[];
   annotations: MeasurementAnnotation[];
   settings: ProjectSettings;

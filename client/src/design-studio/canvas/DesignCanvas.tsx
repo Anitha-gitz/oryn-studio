@@ -25,6 +25,7 @@ const DesignCanvas = ({ stageRef }: DesignCanvasProps) => {
     theme,
     activeTool,
     rooms,
+    balconies,
     activeFloorId,
     customWalls,
     annotations,
@@ -34,6 +35,7 @@ const DesignCanvas = ({ stageRef }: DesignCanvasProps) => {
     clearSelection,
     updateOpening,
     updateFurniture,
+    updateBalcony,
     addCustomWall,
     addAnnotation,
     addFurniture,
@@ -190,7 +192,7 @@ const DesignCanvas = ({ stageRef }: DesignCanvasProps) => {
     if (pt) setDraftCursor(pt);
   };
 
-  // Grid lines
+  // Grid lines (brighter & crisper in Day / Light mode)
   const gridLines: React.ReactNode[] = [];
   if (settings.showGrid) {
     const stepPx = Math.max(12, settings.gridSize * SCALE);
@@ -200,9 +202,9 @@ const DesignCanvas = ({ stageRef }: DesignCanvasProps) => {
         <Line
           key={`v-${x}`}
           points={[x, 0, x, CANVAS_H]}
-          stroke={theme === "light" ? "#21151B" : "#DCEBFA"}
-          strokeOpacity={isMajor ? (theme === "light" ? 0.11 : 0.08) : (theme === "light" ? 0.045 : 0.032)}
-          strokeWidth={isMajor ? 1 : 0.6}
+          stroke={theme === "light" ? "#4A3D43" : "#DCEBFA"}
+          strokeOpacity={isMajor ? (theme === "light" ? 0.22 : 0.09) : (theme === "light" ? 0.1 : 0.036)}
+          strokeWidth={isMajor ? 1.1 : 0.65}
           listening={false}
         />
       );
@@ -213,9 +215,9 @@ const DesignCanvas = ({ stageRef }: DesignCanvasProps) => {
         <Line
           key={`h-${y}`}
           points={[0, y, CANVAS_W, y]}
-          stroke={theme === "light" ? "#21151B" : "#DCEBFA"}
-          strokeOpacity={isMajor ? (theme === "light" ? 0.11 : 0.08) : (theme === "light" ? 0.045 : 0.032)}
-          strokeWidth={isMajor ? 1 : 0.6}
+          stroke={theme === "light" ? "#4A3D43" : "#DCEBFA"}
+          strokeOpacity={isMajor ? (theme === "light" ? 0.22 : 0.09) : (theme === "light" ? 0.1 : 0.036)}
+          strokeWidth={isMajor ? 1.1 : 0.65}
           listening={false}
         />
       );
@@ -371,7 +373,7 @@ const DesignCanvas = ({ stageRef }: DesignCanvasProps) => {
               y={0}
               width={CANVAS_W}
               height={CANVAS_H}
-              fill={theme === "light" ? "#EFECE7" : "#2a2126"}
+              fill={theme === "light" ? "#FAF8F5" : "#2a2126"}
             />
             {gridLines}
 
@@ -614,6 +616,68 @@ const DesignCanvas = ({ stageRef }: DesignCanvasProps) => {
                         />
                       </>
                     )}
+                  </Group>
+                );
+              })}
+
+            {/* Balconies on active floor */}
+            {balconies
+              .filter((b) => b.floorId === activeFloorId)
+              .map((b) => {
+                const bx = ORIGIN_X + b.x * SCALE;
+                const by = ORIGIN_Y + b.y * SCALE;
+                const bw = b.width * SCALE;
+                const bd = b.depth * SCALE;
+                const isSel = selectedElementIds.includes(b.id);
+                return (
+                  <Group
+                    key={b.id}
+                    x={bx + bw / 2}
+                    y={by + bd / 2}
+                    offsetX={bw / 2}
+                    offsetY={bd / 2}
+                    rotation={b.rotation}
+                    draggable={activeTool === "select"}
+                    onClick={(e) => {
+                      e.cancelBubble = true;
+                      setSelectedElement(b.id, e.evt.shiftKey);
+                    }}
+                    onDragEnd={(e) => {
+                      const nextX = snapValue(
+                        (e.target.x() - ORIGIN_X) / SCALE - b.width / 2,
+                        settings.gridSize / 2,
+                        settings.snapToGrid
+                      );
+                      const nextY = snapValue(
+                        (e.target.y() - ORIGIN_Y) / SCALE - b.depth / 2,
+                        settings.gridSize / 2,
+                        settings.snapToGrid
+                      );
+                      updateBalcony(b.id, { x: nextX, y: nextY });
+                    }}
+                  >
+                    <Rect
+                      width={bw}
+                      height={bd}
+                      fill={b.floorColor}
+                      opacity={0.78}
+                      stroke={isSel ? "#f8be38" : b.railingColor}
+                      strokeWidth={isSel ? 2.5 : 2}
+                      dash={[6, 3]}
+                      cornerRadius={2}
+                    />
+                    <Text
+                      width={bw}
+                      height={bd}
+                      text={`${b.name.toUpperCase()}\n${formatLength(b.width, settings.unit)} × ${formatLength(b.depth, settings.unit)}`}
+                      align="center"
+                      verticalAlign="middle"
+                      fontSize={9}
+                      fontStyle="600"
+                      fill="#21151B"
+                      opacity={0.7}
+                      listening={false}
+                    />
                   </Group>
                 );
               })}

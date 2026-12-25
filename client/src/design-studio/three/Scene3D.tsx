@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import type { CameraPreset, LightingPreset, WallSide } from "../types/design.types";
 import { getDragPayload } from "../utils/dragPayload";
+import { RoofMesh3D } from "./RoofMesh3D";
 
 interface Scene3DProps {
   canvasRef?: React.RefObject<HTMLCanvasElement | null>;
@@ -45,6 +46,7 @@ function CameraController({
   const resetTrigger = useEditorStore((s) => s.cameraResetTrigger);
   const fitRoomTrigger = useEditorStore((s) => s.fitRoomTrigger);
   const zoomSelectedTrigger = useEditorStore((s) => s.zoomSelectedTrigger);
+  const zoom3DCommand = useEditorStore((s) => s.zoom3DCommand);
   const selectedElementId = useEditorStore((s) => s.selectedElementId);
   const rooms = useEditorStore((s) => s.rooms);
   const keysRef = useRef<Record<string, boolean>>({});
@@ -120,6 +122,19 @@ function CameraController({
     }
   }, [zoomSelectedTrigger]);
 
+  // Smooth 3D Zoom In / Zoom Out preserving camera orientation and object positions
+  useEffect(() => {
+    if (!zoom3DCommand || !controlsRef.current) return;
+    const controls = controlsRef.current;
+    const offset = new THREE.Vector3().subVectors(camera.position, controls.target);
+    const currentDist = offset.length();
+    const factor = zoom3DCommand.dir === 1 ? 0.8 : 1.25;
+    const nextDist = Math.max(3, Math.min(120, currentDist * factor));
+    offset.setLength(nextDist);
+    camera.position.copy(controls.target).add(offset);
+    controls.update();
+  }, [zoom3DCommand, camera]);
+
   // First-person WASD walkthrough movement
   useFrame((_, delta) => {
     if (cameraPreset !== "walkthrough") return;
@@ -173,10 +188,12 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
 
   const {
     rooms,
+    theme,
     floors,
     activeFloorId,
     showAllFloors3D,
     setShowAllFloors3D,
+    balconies,
     room: activeRoom,
     customWalls,
     selectedElementId,
@@ -449,14 +466,38 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
     }
   };
 
+  const roofBounds = useMemo(() => {
+    const relevant = rooms.filter(
+      (r) => showAllFloors3D || (r.floorId ?? "floor-ground") === activeFloorId
+    );
+    if (!relevant.length) return null;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minZ = Infinity;
+    let maxZ = -Infinity;
+    let maxTopY = 0;
+    relevant.forEach((r) => {
+      const fl = floors.find((f) => f.id === (r.floorId ?? "floor-ground"));
+      const top = (fl?.elevationY ?? 0) + (r.ceilingHeight || 10);
+      minX = Math.min(minX, r.x);
+      maxX = Math.max(maxX, r.x + r.width);
+      minZ = Math.min(minZ, r.y);
+      maxZ = Math.max(maxZ, r.y + r.height);
+      maxTopY = Math.max(maxTopY, top);
+    });
+    return { minX, maxX, minZ, maxZ, baseY: maxTopY };
+  }, [rooms, floors, activeFloorId, showAllFloors3D]);
+
   const bgColor =
-    settings.lightingPreset === "night"
-      ? "#151218"
-      : settings.lightingPreset === "evening"
-        ? "#241d26"
-        : settings.lightingPreset === "golden"
-          ? "#3b2c2a"
-          : "#2b2328";
+    theme === "light"
+      ? "#ECE8E2"
+      : settings.lightingPreset === "night"
+        ? "#151218"
+        : settings.lightingPreset === "evening"
+          ? "#241d26"
+          : settings.lightingPreset === "golden"
+            ? "#3b2c2a"
+            : "#2b2328";
 
   const presets: { id: CameraPreset; label: string }[] = [
     { id: "perspective", label: "3D" },
@@ -547,12 +588,12 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
           position={[bounds.center[0], -0.22, bounds.center[2]]}
           args={[120, 120]}
           cellSize={2}
-          cellThickness={0.5}
-          cellColor="#5a4c53"
+          cellThickness={theme === "light" ? 0.65 : 0.5}
+          cellColor={theme === "light" ? "#9c9096" : "#5a4c53"}
           sectionSize={10}
-          sectionThickness={1}
-          sectionColor="#7a6670"
-          fadeDistance={75}
+          sectionThickness={theme === "light" ? 1.2 : 1}
+          sectionColor={theme === "light" ? "#63535b" : "#7a6670"}
+          fadeDistance={85}
           infiniteGrid
         />
 
@@ -613,6 +654,74 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
                 />
               );
             })}
+
+        {/* Balconies with Slab & Glass/Metal Railings */}
+        {balconies
+          .filter((b) => showAllFloors3D || b.floorId === activeFloorId)
+          .map((b) => {
+            const fl = floors.find((f) => f.id === b.floorId);
+            const ey = fl?.elevationY ?? 0;
+            const rh = b.railingHeight || 3.4;
+            const isSel = selectedElementIds.includes(b.id);
+            const railCol = isSel ? "#f8be38" : b.railingColor || "#3D3236";
+            return (
+              <group
+                key={b.id}
+                position={[b.x + b.width / 2, ey, b.y + b.depth / 2]}
+                rotation={[0, -(b.rotation * Math.PI) / 180, 0]}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelectedElement(b.id, e.shiftKey);
+                }}
+              >
+                <mesh position={[0, -0.1, 0]} castShadow receiveShadow>
+                  <boxGeometry args={[b.width, 0.24, b.depth]} />
+                  <meshStandardMaterial color={b.floorColor} roughness={0.65} />
+                </mesh>
+                <mesh position={[0, rh, b.depth / 2 - 0.06]} castShadow>
+                  <boxGeometry args={[b.width, 0.14, 0.14]} />
+                  <meshStandardMaterial color={railCol} metalness={0.5} roughness={0.35} />
+                </mesh>
+                <mesh position={[0, rh / 2, b.depth / 2 - 0.06]}>
+                  <boxGeometry args={[b.width - 0.2, rh - 0.14, 0.06]} />
+                  <meshPhysicalMaterial color="#BFD8EF" transparent opacity={0.32} roughness={0.08} />
+                </mesh>
+                <mesh position={[-b.width / 2 + 0.06, rh, 0]} castShadow>
+                  <boxGeometry args={[0.14, 0.14, b.depth]} />
+                  <meshStandardMaterial color={railCol} metalness={0.5} roughness={0.35} />
+                </mesh>
+                <mesh position={[b.width / 2 - 0.06, rh, 0]} castShadow>
+                  <boxGeometry args={[0.14, 0.14, b.depth]} />
+                  <meshStandardMaterial color={railCol} metalness={0.5} roughness={0.35} />
+                </mesh>
+                {[
+                  [-b.width / 2 + 0.08, b.depth / 2 - 0.08],
+                  [b.width / 2 - 0.08, b.depth / 2 - 0.08],
+                  [-b.width / 2 + 0.08, -b.depth / 2 + 0.08],
+                  [b.width / 2 - 0.08, -b.depth / 2 + 0.08],
+                ].map(([px, pz], idx) => (
+                  <mesh key={idx} position={[px, rh / 2, pz]} castShadow>
+                    <boxGeometry args={[0.16, rh, 0.16]} />
+                    <meshStandardMaterial color={railCol} metalness={0.5} roughness={0.35} />
+                  </mesh>
+                ))}
+              </group>
+            );
+          })}
+
+        {/* Architectural Roof Styles */}
+        {roofBounds && settings.roofStyle !== "none" && (
+          <RoofMesh3D
+            style={settings.roofStyle}
+            color={settings.roofColor}
+            rise={settings.roofHeight}
+            minX={roofBounds.minX}
+            maxX={roofBounds.maxX}
+            minZ={roofBounds.minZ}
+            maxZ={roofBounds.maxZ}
+            baseY={roofBounds.baseY}
+          />
+        )}
 
         {settings.layers.walls &&
           customWalls.map((wall) => {

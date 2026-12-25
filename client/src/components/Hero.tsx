@@ -37,7 +37,7 @@ function Hero() {
           <span className="hero-eyebrow-line w-6 sm:w-8 h-px shrink-0" />
 
           <p className="hero-eyebrow text-[10px] sm:text-xs md:text-sm uppercase tracking-[0.25em] sm:tracking-[0.35em]">
-            Interior Design & Architecture
+            Home Planning, Architecture & 3D Visualization
           </p>
 
           <span className="hero-eyebrow-line w-6 sm:w-8 h-px shrink-0" />
@@ -81,9 +81,9 @@ function Hero() {
           transition={{ duration: 0.8, delay: 1 }}
           className="hero-description mt-6 sm:mt-8 max-w-xl mx-auto text-sm sm:text-base md:text-lg leading-relaxed"
         >
-          We create thoughtful interiors that bring together
-          beauty, comfort and functionality to make every space
-          feel uniquely yours.
+          We help homeowners, architects, and builders plan complete homes
+          and buildings in 2D and 3D — from floor plans and multi-floor
+          structures to roofs, balconies, materials, and finished interiors.
         </motion.p>
 
         {/* CTA Buttons */}

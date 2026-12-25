@@ -84,7 +84,7 @@ export default function StudioShowcase() {
             <div className="mb-4 flex items-center gap-3">
               <span className="h-px w-9 bg-[#f8be38]" />
               <span className="text-[11px] font-semibold tracking-[0.26em] text-[#f8be38] uppercase">
-                Interactive Design Studio
+                Complete Building & Home Planning Studio
               </span>
             </div>
 

@@ -46,6 +46,9 @@ const PropertiesPanel = () => {
   const {
     room,
     rooms,
+    balconies,
+    updateBalcony,
+    deleteBalcony,
     customWalls,
     selectedElementId,
     selectedElementIds,
@@ -93,12 +96,16 @@ const PropertiesPanel = () => {
   const selectedCustomWall =
     customWalls.find((w) => w.id === selectedElementId) ?? null;
 
+  const selectedBalcony =
+    balconies.find((b) => b.id === selectedElementId) ?? null;
+
   const isRoomSelected =
     room !== null &&
     (selectedElementId === room.id ||
       (!selectedFurniture &&
         !selectedDoor &&
         !selectedWindow &&
+        !selectedBalcony &&
         !selectedCustomWall));
 
   const fieldCls =
@@ -454,6 +461,42 @@ const PropertiesPanel = () => {
             </div>
 
             <div>
+              <label className={labelCls}>Height (ft)</label>
+              <input
+                type="number"
+                step="0.2"
+                min="1"
+                max="14"
+                value={(selectedDoor ?? selectedWindow)!.height ?? (selectedDoor ? 7 : 4.5)}
+                onChange={(e) =>
+                  updateOpening((selectedDoor ?? selectedWindow)!.id, {
+                    height: Math.max(1, Number(e.target.value) || 1),
+                  })
+                }
+                className={fieldCls}
+              />
+            </div>
+
+            {selectedWindow && (
+              <div>
+                <label className={labelCls}>Sill Height from Floor (ft)</label>
+                <input
+                  type="number"
+                  step="0.2"
+                  min="0"
+                  max="8"
+                  value={selectedWindow.sillHeight ?? 2.8}
+                  onChange={(e) =>
+                    updateOpening(selectedWindow.id, {
+                      sillHeight: Math.max(0, Number(e.target.value) || 0),
+                    })
+                  }
+                  className={fieldCls}
+                />
+              </div>
+            )}
+
+            <div>
               <label className={labelCls}>Offset from Wall Start (ft)</label>
               <input
                 type="number"
@@ -507,6 +550,140 @@ const PropertiesPanel = () => {
               className="flex w-full items-center justify-center gap-2 rounded-md border border-red-400/30 bg-red-950/30 py-2.5 text-xs font-medium text-red-300 transition hover:bg-red-900/40"
             >
               <Trash2 size={14} /> Remove Opening
+            </button>
+          </div>
+        ) : selectedBalcony ? (
+          <div className="space-y-4">
+            <p className="text-xs font-semibold text-[#f8be38]">
+              Balcony Properties
+            </p>
+            <div>
+              <label className={labelCls}>Label</label>
+              <input
+                value={selectedBalcony.name}
+                onChange={(e) =>
+                  updateBalcony(selectedBalcony.id, { name: e.target.value })
+                }
+                className={fieldCls}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className={labelCls}>Width (ft)</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="2"
+                  value={selectedBalcony.width}
+                  onChange={(e) =>
+                    updateBalcony(selectedBalcony.id, {
+                      width: Math.max(2, Number(e.target.value) || 2),
+                    })
+                  }
+                  className={fieldCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Depth (ft)</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="2"
+                  value={selectedBalcony.depth}
+                  onChange={(e) =>
+                    updateBalcony(selectedBalcony.id, {
+                      depth: Math.max(2, Number(e.target.value) || 2),
+                    })
+                  }
+                  className={fieldCls}
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className={labelCls}>X (ft)</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  value={selectedBalcony.x}
+                  onChange={(e) =>
+                    updateBalcony(selectedBalcony.id, {
+                      x: Number(e.target.value) || 0,
+                    })
+                  }
+                  className={fieldCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Y (ft)</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  value={selectedBalcony.y}
+                  onChange={(e) =>
+                    updateBalcony(selectedBalcony.id, {
+                      y: Number(e.target.value) || 0,
+                    })
+                  }
+                  className={fieldCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Rail H</label>
+                <input
+                  type="number"
+                  step="0.2"
+                  min="2"
+                  max="5"
+                  value={selectedBalcony.railingHeight}
+                  onChange={(e) =>
+                    updateBalcony(selectedBalcony.id, {
+                      railingHeight: Math.max(2, Number(e.target.value) || 3.4),
+                    })
+                  }
+                  className={fieldCls}
+                />
+              </div>
+            </div>
+            <div>
+              <div className="mb-1 flex justify-between text-[11px] text-white/60">
+                <span>Orientation</span>
+                <span className="font-mono text-[#f8be38]">{selectedBalcony.rotation}°</span>
+              </div>
+              <input
+                type="range"
+                min="0"
+                max="360"
+                step="15"
+                value={selectedBalcony.rotation}
+                onChange={(e) =>
+                  updateBalcony(selectedBalcony.id, {
+                    rotation: Number(e.target.value),
+                  })
+                }
+                className="w-full accent-[#f8be38]"
+              />
+            </div>
+            <CustomColorPicker
+              label="Floor Color"
+              color={selectedBalcony.floorColor}
+              onChange={(hex) =>
+                updateBalcony(selectedBalcony.id, { floorColor: hex })
+              }
+            />
+            <CustomColorPicker
+              label="Railing Color"
+              color={selectedBalcony.railingColor}
+              onChange={(hex) =>
+                updateBalcony(selectedBalcony.id, { railingColor: hex })
+              }
+            />
+            <button
+              type="button"
+              onClick={() => deleteBalcony(selectedBalcony.id)}
+              className="flex h-6 w-full items-center justify-center gap-1.5 rounded border border-red-400/30 bg-red-950/30 text-[10px] font-medium text-red-300 hover:bg-red-900/40"
+            >
+              <Trash2 size={11} /> Remove Balcony
             </button>
           </div>
         ) : selectedCustomWall ? (
@@ -604,7 +781,7 @@ const PropertiesPanel = () => {
                     ceilingHeight: Math.max(7, Number(ceilingH) || 10),
                   })
                 }
-                className="w-full rounded-md border border-[#ad084d] bg-[#860239] py-2 text-xs font-medium text-[#DCEBFA] transition hover:bg-[#ad084d]"
+                className="h-6 w-full rounded border border-[#ad084d] bg-[#860239] text-[10px] font-medium text-[#DCEBFA] transition hover:bg-[#ad084d]"
               >
                 Apply Dimensions
               </button>

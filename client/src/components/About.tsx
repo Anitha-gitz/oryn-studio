@@ -84,9 +84,9 @@ function About() {
             className="about-information"
           >
             <p className="about-copy">
-              Oryn Studio is an interior design and architecture studio
-              driven by the belief that a well-designed space should
-              feel as beautiful as it functions.
+              Oryn Studio is a home planning, building design, and architecture
+              platform built for homeowners, architects, designers, and
+              construction professionals alike.
             </p>
 
             <p className="about-copy">
