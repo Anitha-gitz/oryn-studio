@@ -37,6 +37,7 @@ const DesignCanvas = ({ stageRef }: DesignCanvasProps) => {
     updateFurniture,
     updateBalcony,
     addCustomWall,
+    updateCustomWall,
     addAnnotation,
     addFurniture,
     addDoor,
@@ -682,26 +683,65 @@ const DesignCanvas = ({ stageRef }: DesignCanvasProps) => {
                 );
               })}
 
-            {/* Custom Walls */}
+            {/* Custom Walls (selectable & draggable in 2D, synced to 3D) */}
             {settings.layers.walls &&
-              customWalls.map((wall) => (
-                <Line
-                  key={wall.id}
-                  points={[
-                    ORIGIN_X + wall.x1 * SCALE,
-                    ORIGIN_Y + wall.y1 * SCALE,
-                    ORIGIN_X + wall.x2 * SCALE,
-                    ORIGIN_Y + wall.y2 * SCALE,
-                  ]}
-                  stroke={selectedElementIds.includes(wall.id) ? "#f8be38" : "#BFD8EF"}
-                  strokeWidth={Math.max(4, (wall.thickness / 12) * SCALE)}
-                  lineCap="square"
-                  onClick={(e) => {
-                    e.cancelBubble = true;
-                    setSelectedElement(wall.id);
-                  }}
-                />
-              ))}
+              customWalls.map((wall) => {
+                const isSel = selectedElementIds.includes(wall.id);
+                return (
+                  <Group
+                    key={wall.id}
+                    draggable={activeTool === "select"}
+                    onClick={(e) => {
+                      e.cancelBubble = true;
+                      setSelectedElement(wall.id, e.evt.shiftKey);
+                    }}
+                    onDragEnd={(e) => {
+                      const dx = snapValue(
+                        e.target.x() / SCALE,
+                        settings.gridSize / 2,
+                        settings.snapToGrid
+                      );
+                      const dy = snapValue(
+                        e.target.y() / SCALE,
+                        settings.gridSize / 2,
+                        settings.snapToGrid
+                      );
+                      e.target.position({ x: 0, y: 0 });
+                      if (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01) {
+                        updateCustomWall(wall.id, {
+                          x1: Number((wall.x1 + dx).toFixed(2)),
+                          y1: Number((wall.y1 + dy).toFixed(2)),
+                          x2: Number((wall.x2 + dx).toFixed(2)),
+                          y2: Number((wall.y2 + dy).toFixed(2)),
+                        });
+                      }
+                    }}
+                  >
+                    <Line
+                      points={[
+                        ORIGIN_X + wall.x1 * SCALE,
+                        ORIGIN_Y + wall.y1 * SCALE,
+                        ORIGIN_X + wall.x2 * SCALE,
+                        ORIGIN_Y + wall.y2 * SCALE,
+                      ]}
+                      stroke={isSel ? "#f8be38" : wall.color === "#E9E3DB" ? "#BFD8EF" : wall.color}
+                      strokeWidth={Math.max(4, (wall.thickness / 12) * SCALE)}
+                      lineCap="square"
+                    />
+                    {/* Wider hit target for effortless selection */}
+                    <Line
+                      points={[
+                        ORIGIN_X + wall.x1 * SCALE,
+                        ORIGIN_Y + wall.y1 * SCALE,
+                        ORIGIN_X + wall.x2 * SCALE,
+                        ORIGIN_Y + wall.y2 * SCALE,
+                      ]}
+                      stroke="transparent"
+                      strokeWidth={18}
+                    />
+                  </Group>
+                );
+              })}
 
             {/* Measurement Annotations */}
             {settings.layers.dimensions &&

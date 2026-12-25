@@ -11,6 +11,20 @@
   scrollbar-width: none;
 }
 
+@keyframes oryn-rotate {
+  0%,
+  15% {
+    transform: rotate(0deg);
+  }
+  45%,
+  75% {
+    transform: rotate(-90deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
 /* ========================================
    DESIGN STUDIO LIGHT THEME OVERRIDE
 ======================================== */

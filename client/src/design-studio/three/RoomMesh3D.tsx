@@ -8,6 +8,7 @@ interface RoomMesh3DProps {
   room: Room;
   elevationY?: number;
   allRooms?: Room[];
+  separateWallPairs?: string[];
   selectedElementIds: string[];
   editingObjectId3D?: string | null;
   transformMode?: "translate" | "rotate" | "scale";
@@ -40,6 +41,7 @@ export function RoomMesh3D({
   room,
   elevationY = 0,
   allRooms = [],
+  separateWallPairs = [],
   selectedElementIds,
   editingObjectId3D = null,
   transformMode = "translate",
@@ -151,6 +153,38 @@ export function RoomMesh3D({
           })
       : [];
 
+    // Collect spans already owned by an adjacent room's opposite wall
+    // so merged/shared walls are rendered ONCE (eliminates 3D Z-fighting/jitter)
+    const tol = 0.85;
+    const sharedSkipIntervals: { start: number; end: number }[] = [];
+    if (side === "west" || side === "north") {
+      allRooms
+        .filter((other) => other.id !== room.id)
+        .forEach((other) => {
+          const pairKey = [room.id, other.id].sort().join("|");
+          if (separateWallPairs.includes(pairKey)) return;
+          const touching =
+            (side === "west" &&
+              Math.abs(room.x - (other.x + other.width)) <= tol) ||
+            (side === "north" &&
+              Math.abs(room.y - (other.y + other.height)) <= tol);
+          if (!touching) return;
+
+          const oStart =
+            side === "west" ? other.y - room.y : other.x - room.x;
+          const oEnd =
+            side === "west"
+              ? other.y + other.height - room.y
+              : other.x + other.width - room.x;
+
+          const clampedStart = Math.max(0, oStart);
+          const clampedEnd = Math.min(wallLength, oEnd);
+          if (clampedEnd - clampedStart > 0.01) {
+            sharedSkipIntervals.push({ start: clampedStart, end: clampedEnd });
+          }
+        });
+    }
+
     const openings = showOpenings
       ? [
           ...room.doors
@@ -176,6 +210,7 @@ export function RoomMesh3D({
       : [];
 
     const pieces: WallPiece[] = [];
+    // Helper that subtracts any shared-wall intervals owned by a neighbor room
     const makePiece = (
       key: string,
       sStart: number,
@@ -183,38 +218,61 @@ export function RoomMesh3D({
       yBottom: number,
       yTop: number
     ) => {
-      const len = sEnd - sStart;
       const h = yTop - yBottom;
-      if (len <= 0.01 || h <= 0.01) return;
+      if (sEnd - sStart <= 0.01 || h <= 0.01) return;
 
-      const sMid = (sStart + sEnd) / 2;
-      const yMid = (yBottom + yTop) / 2;
-
-      if (side === "north") {
-        pieces.push({
-          key,
-          pos: [rx + sMid, yMid, rz],
-          size: [len, h, thickness],
-        });
-      } else if (side === "south") {
-        pieces.push({
-          key,
-          pos: [rx + sMid, yMid, rz + room.height],
-          size: [len, h, thickness],
-        });
-      } else if (side === "west") {
-        pieces.push({
-          key,
-          pos: [rx, yMid, rz + sMid],
-          size: [thickness, h, len],
-        });
-      } else {
-        pieces.push({
-          key,
-          pos: [rx + room.width, yMid, rz + sMid],
-          size: [thickness, h, len],
-        });
+      // Subtract sharedSkipIntervals so duplicate coplanar wall geometry is never emitted
+      let ranges: { start: number; end: number }[] = [{ start: sStart, end: sEnd }];
+      for (const skip of sharedSkipIntervals) {
+        const next: { start: number; end: number }[] = [];
+        for (const r of ranges) {
+          if (skip.end <= r.start || skip.start >= r.end) {
+            next.push(r);
+          } else {
+            if (skip.start > r.start) {
+              next.push({ start: r.start, end: skip.start });
+            }
+            if (skip.end < r.end) {
+              next.push({ start: skip.end, end: r.end });
+            }
+          }
+        }
+        ranges = next;
       }
+
+      const yMid = (yBottom + yTop) / 2;
+      ranges.forEach((r, idx) => {
+        const len = r.end - r.start;
+        if (len <= 0.01) return;
+        const sMid = (r.start + r.end) / 2;
+        const subKey = idx === 0 ? key : `${key}-s${idx}`;
+
+        if (side === "north") {
+          pieces.push({
+            key: subKey,
+            pos: [rx + sMid, yMid, rz],
+            size: [len, h, thickness],
+          });
+        } else if (side === "south") {
+          pieces.push({
+            key: subKey,
+            pos: [rx + sMid, yMid, rz + room.height],
+            size: [len, h, thickness],
+          });
+        } else if (side === "west") {
+          pieces.push({
+            key: subKey,
+            pos: [rx, yMid, rz + sMid],
+            size: [thickness, h, len],
+          });
+        } else {
+          pieces.push({
+            key: subKey,
+            pos: [rx + room.width, yMid, rz + sMid],
+            size: [thickness, h, len],
+          });
+        }
+      });
     };
 
     let cursor = 0;
@@ -426,6 +484,9 @@ export function RoomMesh3D({
                 map={wallTexture ?? undefined}
                 roughness={wallMat?.roughness ?? 0.8}
                 metalness={wallMat?.metalness ?? 0.02}
+                polygonOffset
+                polygonOffsetFactor={1}
+                polygonOffsetUnits={1}
               />
             </mesh>
           ))

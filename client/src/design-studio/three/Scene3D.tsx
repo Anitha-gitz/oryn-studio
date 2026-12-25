@@ -206,6 +206,8 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
     updateFurniture,
     updateRoom,
     moveRoomBy,
+    checkForAdjacentWalls,
+    separateWallPairs,
     addFurniture,
     addDoor,
     addWindow,
@@ -260,14 +262,19 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
       }
     };
 
-    const handleUp = () => setDirectDrag(null);
+    const handleUp = () => {
+      if (directDrag?.kind === "room") {
+        checkForAdjacentWalls(directDrag.id);
+      }
+      setDirectDrag(null);
+    };
     window.addEventListener("pointermove", handleMove);
     window.addEventListener("pointerup", handleUp);
     return () => {
       window.removeEventListener("pointermove", handleMove);
       window.removeEventListener("pointerup", handleUp);
     };
-  }, [directDrag]);
+  }, [directDrag, checkForAdjacentWalls]);
 
   // Keyboard shortcuts: G/R/S for gizmos, Arrow keys to nudge selected object or room
   useEffect(() => {
@@ -627,6 +634,7 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
                       (other.floorId ?? "floor-ground") ===
                       (room.floorId ?? "floor-ground")
                   )}
+                  separateWallPairs={separateWallPairs}
                   selectedElementIds={selectedElementIds}
                   editingObjectId3D={editingObjectId3D}
                   transformMode={transformMode}

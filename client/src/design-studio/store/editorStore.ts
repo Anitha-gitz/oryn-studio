@@ -286,6 +286,14 @@ const snapshotFromState = (state: {
   rooms: Room[];
   customWalls: CustomWall[];
   annotations: MeasurementAnnotation[];
+  mergedWallPairs: string[];
+  separateWallPairs: string[];
+  pendingWallMerge: {
+    roomAId: string;
+    roomBId: string;
+    roomAName: string;
+    roomBName: string;
+  } | null;
   settings: ProjectSettings;
 }): ProjectSnapshot => ({
   projectName: state.projectName,
@@ -376,6 +384,14 @@ interface EditorState {
   room: Room | null;
   customWalls: CustomWall[];
   annotations: MeasurementAnnotation[];
+  mergedWallPairs: string[];
+  separateWallPairs: string[];
+  pendingWallMerge: {
+    roomAId: string;
+    roomBId: string;
+    roomAName: string;
+    roomBName: string;
+  } | null;
   settings: ProjectSettings;
 
   clipboard: FurnitureItem[] | null;
@@ -416,7 +432,10 @@ interface EditorState {
   deleteRoom: (roomId: string) => void;
 
   addCustomWall: (wall: Omit<CustomWall, "id">) => void;
+  updateCustomWall: (id: string, updates: Partial<Omit<CustomWall, "id">>) => void;
   deleteCustomWall: (id: string) => void;
+  resolvePendingWallMerge: (merge: boolean) => void;
+  checkForAdjacentWalls: (roomId: string) => void;
 
   addAnnotation: (annotation: Omit<MeasurementAnnotation, "id">) => void;
   deleteAnnotation: (id: string) => void;
@@ -508,6 +527,9 @@ export const useEditorStore = create<EditorState>()(
       room: initialStarter,
       customWalls: [],
       annotations: [],
+      mergedWallPairs: [],
+      separateWallPairs: [],
+      pendingWallMerge: null,
       settings: defaultSettings,
 
       clipboard: null,
@@ -860,6 +882,14 @@ export const useEditorStore = create<EditorState>()(
           };
         }),
 
+      updateCustomWall: (id, updates) =>
+        set((state) => ({
+          ...pushHistory(state),
+          customWalls: state.customWalls.map((w) =>
+            w.id === id ? { ...w, ...updates } : w
+          ),
+        })),
+
       deleteCustomWall: (id) =>
         set((state) => ({
           ...pushHistory(state),
@@ -867,6 +897,65 @@ export const useEditorStore = create<EditorState>()(
           selectedElementId:
             state.selectedElementId === id ? null : state.selectedElementId,
         })),
+
+      checkForAdjacentWalls: (roomId) => {
+        const state = get();
+        const target = state.rooms.find((r) => r.id === roomId);
+        if (!target) return;
+        const tol = 0.85;
+        for (const other of state.rooms) {
+          if (other.id === target.id) continue;
+          if ((other.floorId ?? "floor-ground") !== (target.floorId ?? "floor-ground")) continue;
+          const pairKey = [target.id, other.id].sort().join("|");
+          if (
+            state.mergedWallPairs.includes(pairKey) ||
+            state.separateWallPairs.includes(pairKey)
+          ) {
+            continue;
+          }
+          const horizOverlap =
+            Math.min(target.x + target.width, other.x + other.width) -
+            Math.max(target.x, other.x);
+          const vertOverlap =
+            Math.min(target.y + target.height, other.y + other.height) -
+            Math.max(target.y, other.y);
+          const touchVertical =
+            (Math.abs(target.x + target.width - other.x) <= tol ||
+              Math.abs(target.x - (other.x + other.width)) <= tol) &&
+            vertOverlap > 0.5;
+          const touchHorizontal =
+            (Math.abs(target.y + target.height - other.y) <= tol ||
+              Math.abs(target.y - (other.y + other.height)) <= tol) &&
+            horizOverlap > 0.5;
+          if (touchVertical || touchHorizontal) {
+            set({
+              pendingWallMerge: {
+                roomAId: target.id,
+                roomBId: other.id,
+                roomAName: target.name,
+                roomBName: other.name,
+              },
+            });
+            return;
+          }
+        }
+      },
+
+      resolvePendingWallMerge: (merge) =>
+        set((state) => {
+          const pending = state.pendingWallMerge;
+          if (!pending) return state;
+          const pairKey = [pending.roomAId, pending.roomBId].sort().join("|");
+          return {
+            pendingWallMerge: null,
+            mergedWallPairs: merge
+              ? Array.from(new Set([...state.mergedWallPairs, pairKey]))
+              : state.mergedWallPairs.filter((p) => p !== pairKey),
+            separateWallPairs: !merge
+              ? Array.from(new Set([...state.separateWallPairs, pairKey]))
+              : state.separateWallPairs.filter((p) => p !== pairKey),
+          };
+        }),
 
       addAnnotation: (annotation) =>
         set((state) => ({
@@ -1370,8 +1459,14 @@ export const useEditorStore = create<EditorState>()(
           zoom: 1,
           rooms: starter ? [starter] : [],
           room: starter,
+          floors: starter ? defaultFloors : [],
+          activeFloorId: starter ? "floor-ground" : "",
+          balconies: [],
           customWalls: [],
           annotations: [],
+          mergedWallPairs: [],
+          separateWallPairs: [],
+          pendingWallMerge: null,
           settings: defaultSettings,
           past: [],
           future: [],
@@ -1392,6 +1487,8 @@ export const useEditorStore = create<EditorState>()(
         showAllFloors3D: state.showAllFloors3D,
         balconies: state.balconies,
         customWalls: state.customWalls,
+        mergedWallPairs: state.mergedWallPairs,
+        separateWallPairs: state.separateWallPairs,
         annotations: state.annotations,
         settings: state.settings,
         viewMode: state.viewMode,

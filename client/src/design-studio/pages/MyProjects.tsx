@@ -7,7 +7,7 @@ import type { SavedProjectSummary } from "../types/design.types";
 
 const MyProjects = () => {
   const navigate = useNavigate();
-  const { loadProjectData, resetProject } = useEditorStore();
+  const { projectId, loadProjectData, resetProject } = useEditorStore();
   const [projects, setProjects] = useState<SavedProjectSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -59,6 +59,9 @@ const MyProjects = () => {
   const handleDelete = async (id: string) => {
     if (!window.confirm("Delete this project permanently?")) return;
     await api.deleteProject(id);
+    if (projectId === id) {
+      resetProject(false);
+    }
     fetchProjects();
   };
 

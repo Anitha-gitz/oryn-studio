@@ -31,6 +31,7 @@ import {
   Moon,
 } from "lucide-react";
 import HelpGuideModal from "../components/HelpGuideModal";
+import RotateDeviceModal from "../components/RotateDeviceModal";
 import { useEditorStore } from "../store/editorStore";
 import DesignCanvas from "../canvas/DesignCanvas";
 import Scene3D from "../three/Scene3D";
@@ -81,6 +82,8 @@ const DesignStudio = () => {
     updateFurniture,
     moveRoomBy,
     deleteCustomWall,
+    pendingWallMerge,
+    resolvePendingWallMerge,
     loadProjectData,
     recenterBuilding,
   } = useEditorStore();
@@ -414,19 +417,19 @@ const DesignStudio = () => {
         theme === "light" ? "studio-light" : ""
       }`}
     >
-      {/* Main Header (exact 25px height) */}
-      <header className="z-20 flex h-[25px] shrink-0 items-center justify-between border-b border-white/10 bg-[#170e13] px-2.5 sm:px-3">
-        <div className="flex min-w-0 items-center gap-2">
+      {/* Main Header (exact 35px height) */}
+      <header className="z-20 flex h-[35px] shrink-0 items-center justify-between border-b border-white/10 bg-[#170e13] px-3 sm:px-4">
+        <div className="flex min-w-0 items-center gap-2.5">
           <Link
             to="/"
-            className="inline-flex h-[19px] w-[19px] shrink-0 items-center justify-center rounded text-white/65 transition hover:bg-white/10 hover:text-[#f8be38]"
+            className="inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-md text-white/65 transition hover:bg-white/10 hover:text-[#f8be38]"
             aria-label="Back to website"
           >
-            <ArrowLeft size={12} />
+            <ArrowLeft size={13} />
           </Link>
 
-          <div className="flex min-w-0 items-center gap-1.5 leading-none">
-            <span className="font-serif text-[13px] font-semibold leading-none tracking-wider text-white">
+          <div className="flex min-w-0 items-center gap-2 leading-none">
+            <span className="font-serif text-[15px] font-semibold leading-none tracking-wider text-white">
               ORYN <span className="text-[#f8be38]">STUDIO</span>
             </span>
             <span className="hidden rounded bg-[#860239]/60 px-1.5 py-[2px] text-[8px] font-medium leading-none tracking-wider text-[#DCEBFA] uppercase sm:inline">
@@ -434,7 +437,7 @@ const DesignStudio = () => {
             </span>
           </div>
 
-          <div className="hidden h-3 w-px bg-white/15 md:block" />
+          <div className="hidden h-4 w-px bg-white/15 md:block" />
 
           {/* Editable Project Name */}
           <div className="hidden min-w-0 items-center md:flex">
@@ -451,7 +454,7 @@ const DesignStudio = () => {
                     setIsEditingTitle(false);
                   }
                 }}
-                className="h-[19px] w-48 border-b border-[#f8be38] bg-transparent px-1 text-[11px] leading-none text-white outline-none"
+                className="h-[26px] w-48 border-b border-[#f8be38] bg-transparent px-1 text-[11px] leading-none text-white outline-none"
               />
             ) : (
               <button
@@ -460,7 +463,7 @@ const DesignStudio = () => {
                   setTitleDraft(projectName);
                   setIsEditingTitle(true);
                 }}
-                className="h-[19px] max-w-52 truncate border-b border-transparent px-1 text-[11px] font-medium leading-none text-white/90 hover:border-[#f8be38]"
+                className="h-[26px] max-w-52 truncate border-b border-transparent px-1 text-[11px] font-medium leading-none text-white/90 hover:border-[#f8be38]"
                 title="Click to rename project"
               >
                 {projectName}
@@ -470,21 +473,21 @@ const DesignStudio = () => {
         </div>
 
         {/* Right Header Controls */}
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={toggleTheme}
             title={theme === "dark" ? "Switch to Light Theme" : "Switch to Dark Theme"}
             aria-label="Toggle Light/Dark theme"
-            className="inline-flex h-[19px] w-[19px] items-center justify-center rounded border border-white/15 text-white/75 transition hover:border-[#f8be38] hover:text-[#f8be38]"
+            className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-md border border-white/15 text-white/75 transition hover:border-[#f8be38] hover:text-[#f8be38]"
           >
-            {theme === "dark" ? <Sun size={11} /> : <Moon size={11} />}
+            {theme === "dark" ? <Sun size={12} /> : <Moon size={12} />}
           </button>
 
           <Link
             to="/design-studio/tutorial"
             title="Replay Tutorial"
-            className="hidden h-[19px] items-center gap-1 rounded border border-white/15 px-1.5 text-[10px] font-medium leading-none text-[#BFD8EF] transition hover:border-[#f8be38] hover:text-[#f8be38] xl:inline-flex"
+            className="hidden h-[26px] items-center gap-1 rounded-md border border-white/15 px-2 text-[10px] font-medium leading-none text-[#BFD8EF] transition hover:border-[#f8be38] hover:text-[#f8be38] xl:inline-flex"
           >
             Tutorial
           </Link>
@@ -493,38 +496,38 @@ const DesignStudio = () => {
             type="button"
             onClick={() => setShowHelp(true)}
             title="Help & Shortcuts Guide"
-            className="inline-flex h-[19px] w-[19px] items-center justify-center rounded border border-white/15 text-white/75 transition hover:border-[#f8be38] hover:text-[#f8be38]"
+            className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-md border border-white/15 text-white/75 transition hover:border-[#f8be38] hover:text-[#f8be38]"
           >
-            <HelpCircle size={11} />
+            <HelpCircle size={12} />
           </button>
 
           <Link
             to="/design-studio/projects"
-            className="hidden h-[19px] items-center gap-1 rounded border border-white/15 px-2 text-[10px] font-medium leading-none text-white/80 transition hover:border-[#BFD8EF] hover:text-white sm:inline-flex"
+            className="hidden h-[26px] items-center gap-1 rounded-md border border-white/15 px-2.5 text-[10px] font-medium leading-none text-white/80 transition hover:border-[#BFD8EF] hover:text-white sm:inline-flex"
           >
-            <FolderOpen size={11} /> Projects
+            <FolderOpen size={12} /> Projects
           </Link>
 
           <button
             type="button"
             onClick={handleShare}
-            className="hidden h-[19px] items-center gap-1 rounded border border-white/15 px-2 text-[10px] font-medium leading-none text-white/80 transition hover:border-[#BFD8EF] hover:text-white md:inline-flex"
+            className="hidden h-[26px] items-center gap-1 rounded-md border border-white/15 px-2.5 text-[10px] font-medium leading-none text-white/80 transition hover:border-[#BFD8EF] hover:text-white md:inline-flex"
           >
-            <Share2 size={11} /> Share
+            <Share2 size={12} /> Share
           </button>
 
           <button
             type="button"
             onClick={() => setShowExport(true)}
-            className="inline-flex h-[19px] items-center gap-1 rounded border border-[#BFD8EF]/40 bg-[#BFD8EF]/10 px-2 text-[10px] font-medium leading-none text-[#DCEBFA] transition hover:border-[#f8be38] hover:text-[#f8be38]"
+            className="inline-flex h-[26px] items-center gap-1 rounded-md border border-[#BFD8EF]/40 bg-[#BFD8EF]/10 px-2.5 text-[10px] font-medium leading-none text-[#DCEBFA] transition hover:border-[#f8be38] hover:text-[#f8be38]"
           >
-            <Download size={11} />
+            <Download size={12} />
             <span className="hidden sm:inline">Export</span>
           </button>
 
           <div className="flex items-center gap-1.5">
             <span
-              className={`hidden h-[19px] items-center gap-1 rounded-full border px-2 text-[9px] font-medium leading-none sm:inline-flex ${
+              className={`hidden h-[26px] items-center gap-1.5 rounded-full border px-2.5 text-[10px] font-medium leading-none sm:inline-flex ${
                 saveStatus === "unsaved"
                   ? "border-[#f8be38]/40 bg-[#f8be38]/12 text-[#f8be38]"
                   : saveStatus === "saving"
@@ -551,9 +554,9 @@ const DesignStudio = () => {
             <button
               type="button"
               onClick={handleSave}
-              className="inline-flex h-[19px] items-center gap-1 rounded bg-[#f8be38] px-2.5 text-[10px] font-semibold leading-none text-[#21151B] transition hover:bg-[#ffcf5d]"
+              className="inline-flex h-[26px] items-center gap-1 rounded-md bg-[#f8be38] px-3 text-[10px] font-semibold leading-none text-[#21151B] transition hover:bg-[#ffcf5d]"
             >
-              <Save size={11} />
+              <Save size={12} />
               <span>Save</span>
             </button>
           </div>
@@ -567,37 +570,37 @@ const DesignStudio = () => {
                 notify("Signed out");
               }}
               title={`Signed in as ${user.email}`}
-              className="inline-flex h-[19px] w-[19px] items-center justify-center rounded border border-white/15 text-[#BFD8EF] hover:text-white"
+              className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-md border border-white/15 text-[#BFD8EF] hover:text-white"
             >
-              <LogOut size={11} />
+              <LogOut size={12} />
             </button>
           ) : (
             <button
               type="button"
               onClick={() => setShowAuth(true)}
-              className="inline-flex h-[19px] items-center gap-1 rounded border border-white/15 px-2 text-[10px] font-medium leading-none text-white/80 hover:border-[#f8be38] hover:text-[#f8be38]"
+              className="inline-flex h-[26px] items-center gap-1 rounded-md border border-white/15 px-2.5 text-[10px] font-medium leading-none text-white/80 hover:border-[#f8be38] hover:text-[#f8be38]"
             >
-              <User size={11} />
+              <User size={12} />
               <span className="hidden lg:inline">Sign In</span>
             </button>
           )}
         </div>
       </header>
 
-      {/* Secondary Architectural Toolbar (exact 25px height) */}
-      <div className="z-10 flex h-[25px] shrink-0 items-center justify-between gap-2 overflow-x-auto border-b border-white/10 bg-[#1e1419] px-2.5 sm:px-3 no-scrollbar">
+      {/* Secondary Architectural Toolbar (exact 35px height) */}
+      <div className="z-10 flex h-[35px] shrink-0 items-center justify-between gap-2 overflow-x-auto border-b border-white/10 bg-[#1e1419] px-3 sm:px-4 no-scrollbar">
         {/* Drawing Tools + Mobile Library Toggle */}
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => {
               setMobileLeftOpen(true);
               setMobileRightOpen(false);
             }}
-            className="inline-flex h-[19px] items-center gap-1 rounded border border-white/15 px-1.5 text-[10px] font-medium leading-none text-[#DCEBFA] lg:hidden"
+            className="inline-flex h-[26px] items-center gap-1 rounded-md border border-white/15 px-2 text-[10px] font-medium leading-none text-[#DCEBFA] lg:hidden"
             title="Open Library"
           >
-            <PanelLeftOpen size={11} />
+            <PanelLeftOpen size={12} />
             <span className="hidden sm:inline">Library</span>
           </button>
           {tools.map((tool) => {
@@ -607,27 +610,27 @@ const DesignStudio = () => {
                 key={tool.id}
                 type="button"
                 onClick={() => setActiveTool(tool.id)}
-                className={`inline-flex h-[19px] items-center gap-1 rounded px-2 text-[10px] font-medium leading-none transition ${
+                className={`inline-flex h-[26px] items-center gap-1.5 rounded-md px-2.5 text-[10px] font-medium leading-none transition ${
                   activeTool === tool.id
                     ? "bg-[#860239] text-[#DCEBFA]"
                     : "text-white/65 hover:bg-white/[0.06] hover:text-white"
                 }`}
               >
-                <Icon size={11} />
+                <Icon size={12} />
                 <span className="hidden sm:inline">{tool.label}</span>
               </button>
             );
           })}
 
-          <div className="mx-1 hidden h-3 w-px bg-white/15 sm:block" />
+          <div className="mx-1 hidden h-4 w-px bg-white/15 sm:block" />
 
           <button
             type="button"
             onClick={duplicateSelectedFurniture}
             title="Duplicate selected (Ctrl+D)"
-            className="hidden h-[19px] w-[19px] items-center justify-center rounded text-white/65 hover:bg-white/10 hover:text-white sm:inline-flex"
+            className="hidden h-[26px] w-[26px] items-center justify-center rounded-md text-white/65 hover:bg-white/10 hover:text-white sm:inline-flex"
           >
-            <Copy size={11} />
+            <Copy size={12} />
           </button>
           <button
             type="button"
@@ -640,14 +643,14 @@ const DesignStudio = () => {
               }
             }}
             title="Delete selected"
-            className="hidden h-[19px] w-[19px] items-center justify-center rounded text-white/65 hover:bg-red-500/20 hover:text-red-300 sm:inline-flex"
+            className="hidden h-[26px] w-[26px] items-center justify-center rounded-md text-white/65 hover:bg-red-500/20 hover:text-red-300 sm:inline-flex"
           >
-            <Trash2 size={11} />
+            <Trash2 size={12} />
           </button>
         </div>
 
         {/* Center View Mode Switcher: 2D / Split / 3D */}
-        <div className="flex h-[19px] items-center gap-0.5 rounded border border-white/15 bg-[#160e12] p-[1px]">
+        <div className="flex h-[26px] items-center gap-0.5 rounded-md border border-white/15 bg-[#160e12] p-0.5">
           {views.map((v) => {
             const Icon = v.icon;
             const active = viewMode === v.id;
@@ -656,13 +659,13 @@ const DesignStudio = () => {
                 key={v.id}
                 type="button"
                 onClick={() => setViewMode(v.id)}
-                className={`inline-flex h-[15px] items-center gap-1 rounded-[3px] px-2 text-[9px] font-semibold leading-none transition ${
+                className={`inline-flex h-[20px] items-center gap-1 rounded px-2.5 text-[10px] font-semibold leading-none transition ${
                   active
                     ? "bg-[#f8be38] text-[#21151B]"
                     : "text-white/65 hover:text-white"
                 }`}
               >
-                <Icon size={10} />
+                <Icon size={11} />
                 <span>{v.label}</span>
               </button>
             );
@@ -676,18 +679,18 @@ const DesignStudio = () => {
             onClick={undo}
             disabled={past.length === 0}
             title="Undo (Ctrl+Z)"
-            className="inline-flex h-[19px] w-[19px] items-center justify-center rounded hover:bg-white/10 hover:text-white disabled:opacity-30"
+            className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-md hover:bg-white/10 hover:text-white disabled:opacity-30"
           >
-            <Undo2 size={11} />
+            <Undo2 size={13} />
           </button>
           <button
             type="button"
             onClick={redo}
             disabled={future.length === 0}
             title="Redo (Ctrl+Y)"
-            className="inline-flex h-[19px] w-[19px] items-center justify-center rounded hover:bg-white/10 hover:text-white disabled:opacity-30"
+            className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-md hover:bg-white/10 hover:text-white disabled:opacity-30"
           >
-            <Redo2 size={11} />
+            <Redo2 size={13} />
           </button>
 
           <button
@@ -698,12 +701,12 @@ const DesignStudio = () => {
             }}
             title="Re-center Building & Camera"
             aria-label="Re-center Building & Camera"
-            className="hidden h-[19px] w-[19px] items-center justify-center rounded border border-[#f8be38]/35 bg-[#f8be38]/10 text-[#f8be38] transition hover:bg-[#f8be38]/20 sm:inline-flex"
+            className="hidden h-[26px] w-[26px] items-center justify-center rounded-md border border-[#f8be38]/35 bg-[#f8be38]/10 text-[#f8be38] transition hover:bg-[#f8be38]/20 sm:inline-flex"
           >
-            <Crosshair size={11} />
+            <Crosshair size={13} />
           </button>
 
-          <div className="mx-0.5 hidden h-3 w-px bg-white/15 sm:block" />
+          <div className="mx-0.5 hidden h-4 w-px bg-white/15 sm:block" />
 
           <button
             type="button"
@@ -711,12 +714,12 @@ const DesignStudio = () => {
               setZoom(zoom - 0.1);
               zoomCamera3D(-1);
             }}
-            className="hidden h-[19px] w-[19px] items-center justify-center rounded hover:bg-white/10 hover:text-white sm:inline-flex"
+            className="hidden h-[26px] w-[26px] items-center justify-center rounded-md hover:bg-white/10 hover:text-white sm:inline-flex"
             title="Zoom out (2D & 3D)"
           >
-            <ZoomOut size={11} />
+            <ZoomOut size={13} />
           </button>
-          <span className="hidden w-8 text-center font-mono text-[9px] leading-none tabular-nums sm:inline">
+          <span className="hidden w-9 text-center font-mono text-[10px] leading-none tabular-nums sm:inline">
             {Math.round(zoom * 100)}%
           </span>
           <button
@@ -725,10 +728,10 @@ const DesignStudio = () => {
               setZoom(zoom + 0.1);
               zoomCamera3D(1);
             }}
-            className="hidden h-[19px] w-[19px] items-center justify-center rounded hover:bg-white/10 hover:text-white sm:inline-flex"
+            className="hidden h-[26px] w-[26px] items-center justify-center rounded-md hover:bg-white/10 hover:text-white sm:inline-flex"
             title="Zoom in (2D & 3D)"
           >
-            <ZoomIn size={11} />
+            <ZoomIn size={13} />
           </button>
 
           <button
@@ -737,7 +740,7 @@ const DesignStudio = () => {
               setMobileRightOpen(true);
               setMobileLeftOpen(false);
             }}
-            className="inline-flex h-[19px] items-center gap-1 rounded border border-white/15 px-1.5 text-[10px] font-medium leading-none text-[#DCEBFA] lg:hidden"
+            className="inline-flex h-[26px] items-center gap-1 rounded-md border border-white/15 px-2 text-[10px] font-medium leading-none text-[#DCEBFA] lg:hidden"
             title="Open Inspector"
           >
             <PanelRightOpen size={14} />
@@ -909,6 +912,48 @@ const DesignStudio = () => {
           }
         }}
       />
+
+      {/* Shared Wall Merge Confirmation Modal */}
+      {pendingWallMerge && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-sm rounded-xl border border-[#f8be38]/40 bg-[#21151B] p-5 text-white shadow-2xl">
+            <h3 className="font-serif text-xl text-[#F8F7F5]">
+              Merge Adjoining Walls?
+            </h3>
+            <p className="mt-2 text-xs leading-relaxed text-white/75">
+              <strong className="text-[#f8be38]">{pendingWallMerge.roomAName}</strong>{" "}
+              and{" "}
+              <strong className="text-[#f8be38]">{pendingWallMerge.roomBName}</strong>{" "}
+              now share an adjoining wall. Would you like to merge them into one continuous wall (allowing pass-through doors and windows)?
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  resolvePendingWallMerge(false);
+                  notify("Kept walls separate");
+                }}
+                className="rounded-md border border-white/20 px-3.5 py-1.5 text-xs font-medium text-white/80 hover:border-white/50"
+              >
+                No, Keep Separate
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  resolvePendingWallMerge(true);
+                  notify("Walls merged into one continuous wall");
+                }}
+                className="rounded-md bg-[#f8be38] px-3.5 py-1.5 text-xs font-semibold text-[#21151B] hover:bg-[#ffcf5d]"
+              >
+                Yes, Merge Walls
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Mobile Portrait Orientation Guidance */}
+      <RotateDeviceModal />
 
       {/* Toast Notification */}
       {toast && (

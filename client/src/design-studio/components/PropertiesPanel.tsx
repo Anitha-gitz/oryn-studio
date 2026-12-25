@@ -50,6 +50,7 @@ const PropertiesPanel = () => {
     updateBalcony,
     deleteBalcony,
     customWalls,
+    updateCustomWall,
     selectedElementId,
     selectedElementIds,
     settings,
@@ -109,11 +110,11 @@ const PropertiesPanel = () => {
         !selectedCustomWall));
 
   const fieldCls =
-    "w-full rounded-md border border-white/15 bg-[#160e12] px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#BFD8EF]";
+    "w-full rounded border border-white/15 bg-[#160e12] px-2 py-1 text-[10px] text-white outline-none focus:border-[#BFD8EF]";
 
-  const labelCls = "mb-1 block text-[11px] font-medium text-white/60";
+  const labelCls = "mb-0.5 block text-[10px] font-medium text-white/60";
   const sectionTitleCls =
-    "flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-[#BFD8EF] uppercase";
+    "flex items-center gap-1.5 text-[10px] font-semibold tracking-wider text-[#BFD8EF] uppercase";
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-[#1e1419]">
@@ -687,26 +688,143 @@ const PropertiesPanel = () => {
             </button>
           </div>
         ) : selectedCustomWall ? (
-          <div className="space-y-4">
-            <p className="text-sm font-medium text-white">Custom Wall Segment</p>
-            <div className="rounded-lg border border-white/10 bg-white/[0.03] p-3">
-              <p className="text-[11px] text-white/50">Segment Length</p>
-              <p className="mt-1 font-mono text-base text-[#f8be38]">
-                {formatLength(
-                  Math.hypot(
-                    selectedCustomWall.x2 - selectedCustomWall.x1,
-                    selectedCustomWall.y2 - selectedCustomWall.y1
-                  ),
-                  settings.unit
-                )}
-              </p>
-            </div>
+          <div className="space-y-3.5">
+            <p className="text-[11px] font-semibold text-[#f8be38]">
+              Wall Properties
+            </p>
+            {(() => {
+              const dx = selectedCustomWall.x2 - selectedCustomWall.x1;
+              const dy = selectedCustomWall.y2 - selectedCustomWall.y1;
+              const len = Math.max(0.1, Math.hypot(dx, dy));
+              const angle = Math.atan2(dy, dx);
+              return (
+                <>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <div>
+                      <label className={labelCls}>Length (ft)</label>
+                      <input
+                        type="number"
+                        step="0.5"
+                        min="0.5"
+                        value={Number(len.toFixed(2))}
+                        onChange={(e) => {
+                          const nextLen = Math.max(0.5, Number(e.target.value) || 0.5);
+                          updateCustomWall(selectedCustomWall.id, {
+                            x2: Number((selectedCustomWall.x1 + Math.cos(angle) * nextLen).toFixed(2)),
+                            y2: Number((selectedCustomWall.y1 + Math.sin(angle) * nextLen).toFixed(2)),
+                          });
+                        }}
+                        className={fieldCls}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelCls}>Height (ft)</label>
+                      <input
+                        type="number"
+                        step="0.5"
+                        min="2"
+                        max="24"
+                        value={selectedCustomWall.height}
+                        onChange={(e) =>
+                          updateCustomWall(selectedCustomWall.id, {
+                            height: Math.max(2, Number(e.target.value) || 10),
+                          })
+                        }
+                        className={fieldCls}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelCls}>Width (in)</label>
+                      <input
+                        type="number"
+                        step="0.5"
+                        min="2"
+                        max="24"
+                        value={selectedCustomWall.thickness}
+                        onChange={(e) =>
+                          updateCustomWall(selectedCustomWall.id, {
+                            thickness: Math.max(2, Number(e.target.value) || 6),
+                          })
+                        }
+                        className={fieldCls}
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <div>
+                      <label className={labelCls}>Start X / Y</label>
+                      <div className="grid grid-cols-2 gap-1">
+                        <input
+                          type="number"
+                          step="0.5"
+                          value={selectedCustomWall.x1}
+                          onChange={(e) =>
+                            updateCustomWall(selectedCustomWall.id, {
+                              x1: Number(e.target.value) || 0,
+                            })
+                          }
+                          className={fieldCls}
+                        />
+                        <input
+                          type="number"
+                          step="0.5"
+                          value={selectedCustomWall.y1}
+                          onChange={(e) =>
+                            updateCustomWall(selectedCustomWall.id, {
+                              y1: Number(e.target.value) || 0,
+                            })
+                          }
+                          className={fieldCls}
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className={labelCls}>End X / Y</label>
+                      <div className="grid grid-cols-2 gap-1">
+                        <input
+                          type="number"
+                          step="0.5"
+                          value={selectedCustomWall.x2}
+                          onChange={(e) =>
+                            updateCustomWall(selectedCustomWall.id, {
+                              x2: Number(e.target.value) || 0,
+                            })
+                          }
+                          className={fieldCls}
+                        />
+                        <input
+                          type="number"
+                          step="0.5"
+                          value={selectedCustomWall.y2}
+                          onChange={(e) =>
+                            updateCustomWall(selectedCustomWall.id, {
+                              y2: Number(e.target.value) || 0,
+                            })
+                          }
+                          className={fieldCls}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                  <CustomColorPicker
+                    label="Wall Color"
+                    color={selectedCustomWall.color}
+                    onChange={(hex) =>
+                      updateCustomWall(selectedCustomWall.id, { color: hex })
+                    }
+                  />
+                  <p className="text-[10px] text-white/45">
+                    Current length: {formatLength(len, settings.unit)}
+                  </p>
+                </>
+              );
+            })()}
             <button
               type="button"
               onClick={() => deleteCustomWall(selectedCustomWall.id)}
-              className="flex w-full items-center justify-center gap-2 rounded-md border border-red-400/30 bg-red-950/30 py-2.5 text-xs font-medium text-red-300 transition hover:bg-red-900/40"
+              className="flex h-6 w-full items-center justify-center gap-1.5 rounded border border-red-400/30 bg-red-950/30 text-[10px] font-medium text-red-300 hover:bg-red-900/40"
             >
-              <Trash2 size={14} /> Remove Wall
+              <Trash2 size={11} /> Remove Wall
             </button>
           </div>
         ) : isRoomSelected ? (

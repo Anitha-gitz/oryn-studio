@@ -182,10 +182,10 @@ const StudioSidebar = () => {
 
   return (
     <div className="flex h-full min-h-0 bg-[#1e1419]">
-      {/* Canva-inspired Vertical Icon Tool Rail */}
+      {/* Canva-inspired Vertical Icon Tool Rail with Circular Active Indicator */}
       <nav
         aria-label="Studio Library Tabs"
-        className="flex w-[68px] shrink-0 flex-col items-center gap-2 border-r border-white/10 bg-[#150c11] py-3.5"
+        className="flex w-[66px] shrink-0 flex-col items-center gap-3 border-r border-white/10 bg-[#150c11] py-3.5"
       >
         {tabs.map((t) => {
           const Icon = t.icon;
@@ -196,14 +196,24 @@ const StudioSidebar = () => {
               type="button"
               onClick={() => setTab(t.id)}
               title={t.hint}
-              className={`group relative flex w-14 flex-col items-center gap-1.5 rounded-xl py-2.5 transition ${
-                active
-                  ? "bg-[#860239]/90 text-[#F8F7F5] shadow-md ring-1 ring-[#f8be38]/40"
-                  : "text-white/55 hover:bg-white/[0.06] hover:text-white"
-              }`}
+              className="group flex flex-col items-center gap-1 transition"
             >
-              <Icon size={18} />
-              <span className="text-[10px] font-medium tracking-tight">{t.label}</span>
+              <span
+                className={`flex h-9 w-9 items-center justify-center rounded-full transition ${
+                  active
+                    ? "bg-[#860239] text-[#F8F7F5] shadow-md ring-2 ring-[#f8be38]/70"
+                    : "bg-white/[0.04] text-white/55 group-hover:bg-white/[0.1] group-hover:text-white"
+                }`}
+              >
+                <Icon size={16} />
+              </span>
+              <span
+                className={`text-[9px] font-medium tracking-tight ${
+                  active ? "text-[#f8be38]" : "text-white/50 group-hover:text-white/80"
+                }`}
+              >
+                {t.label}
+              </span>
             </button>
           );
         })}
