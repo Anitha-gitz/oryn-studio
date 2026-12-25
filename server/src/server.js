@@ -44,8 +44,8 @@ app.use(errorHandler);
 
 const startServer = async () => {
   await connectDatabase();
-  app.listen(env.port, () => {
-    console.log(`[ORYN API] Server running on http://localhost:${env.port}`);
+  app.listen(env.port, "0.0.0.0", () => {
+    console.log(`[ORYN API] Server running on http://0.0.0.0:${env.port}`);
   });
 };
 

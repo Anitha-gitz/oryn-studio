@@ -7,10 +7,12 @@ export const connectDatabase = async () => {
   try {
     mongoose.set("strictQuery", true);
     await mongoose.connect(env.mongodbUri, {
-      serverSelectionTimeoutMS: 4000,
+      serverSelectionTimeoutMS: 10000,
     });
     isConnected = true;
-    console.log(`[ORYN DB] Connected to MongoDB at ${env.mongodbUri}`);
+    console.log(
+      `[ORYN DB] Connected to MongoDB database: ${mongoose.connection.name}`
+    );
   } catch (error) {
     isConnected = false;
     console.warn(
