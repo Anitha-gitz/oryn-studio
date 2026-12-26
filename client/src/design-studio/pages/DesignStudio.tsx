@@ -121,7 +121,7 @@ const DesignStudio = () => {
       return true;
     }
   });
-  const [rightOpen, setRightOpen] = useState<boolean>(() => {
+  const [rightOpen] = useState<boolean>(() => {
     try {
       return localStorage.getItem("oryn_right_open") !== "false";
     } catch {

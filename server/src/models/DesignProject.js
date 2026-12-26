@@ -29,6 +29,33 @@ const annotationSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const floorSchema = new mongoose.Schema(
+  {
+    id: { type: String, required: true },
+    name: { type: String, required: true },
+    level: { type: Number, default: 0 },
+    elevationY: { type: Number, default: 0 },
+  },
+  { _id: false }
+);
+
+const balconySchema = new mongoose.Schema(
+  {
+    id: { type: String, required: true },
+    floorId: { type: String, default: "floor-ground" },
+    name: { type: String, default: "Balcony" },
+    x: { type: Number, default: 0 },
+    y: { type: Number, default: 0 },
+    width: { type: Number, default: 8 },
+    depth: { type: Number, default: 4 },
+    rotation: { type: Number, default: 0 },
+    railingHeight: { type: Number, default: 3.4 },
+    floorColor: { type: String, default: "#CFC7BD" },
+    railingColor: { type: String, default: "#3D3236" },
+  },
+  { _id: false }
+);
+
 const designProjectSchema = new mongoose.Schema(
   {
     ownerId: {
@@ -58,8 +85,16 @@ const designProjectSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    floors: {
+      type: [floorSchema],
+      default: () => [{ id: "floor-ground", name: "Ground Floor", level: 0, elevationY: 0 }],
+    },
     rooms: {
       type: [roomSubSchema],
+      default: [],
+    },
+    balconies: {
+      type: [balconySchema],
       default: [],
     },
     customWalls: {
@@ -68,6 +103,14 @@ const designProjectSchema = new mongoose.Schema(
     },
     annotations: {
       type: [annotationSchema],
+      default: [],
+    },
+    mergedWallPairs: {
+      type: [String],
+      default: [],
+    },
+    separateWallPairs: {
+      type: [String],
       default: [],
     },
     settings: {

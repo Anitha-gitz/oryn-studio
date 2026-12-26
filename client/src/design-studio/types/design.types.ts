@@ -111,6 +111,7 @@ export interface FurnitureCatalogItem {
     | "person-standing"
     | "person-walking"
     | "person-seated"
+    | "person-lying"
     | "car-sedan"
     | "car-suv"
     | "motorcycle"

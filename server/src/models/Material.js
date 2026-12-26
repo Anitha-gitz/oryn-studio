@@ -6,6 +6,13 @@ const materialSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       default: null,
+      index: true,
+    },
+    projectId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "DesignProject",
+      default: null,
+      index: true,
     },
     slug: { type: String, required: true, unique: true, trim: true },
     name: { type: String, required: true, trim: true },
@@ -32,9 +39,12 @@ const materialSchema = new mongoose.Schema(
     textureUrl: { type: String, default: "" },
     textureScale: { type: Number, default: 1 },
     textureRotation: { type: Number, default: 0 },
+    usage: { type: String, default: "" },
     isCustom: { type: Boolean, default: false },
   },
   { timestamps: true }
 );
+
+materialSchema.index({ projectId: 1, ownerId: 1 });
 
 export const Material = mongoose.model("Material", materialSchema);

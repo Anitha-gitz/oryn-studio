@@ -1092,6 +1092,41 @@ export const useEditorStore = create<EditorState>()(
         const target = syncActiveRoom(state.rooms, state.activeRoomId);
         if (!target) return false;
 
+        // Place car parking / garage outdoor elements OUTSIDE the house footprint
+        if (catalog.category === "parking") {
+          const existingParking = target.furniture.filter(
+            (f) => f.category === "parking"
+          );
+          const slotOffset = existingParking.length * (catalog.width + 2.5);
+          const outsideX = Number((target.width + 2.5 + slotOffset).toFixed(2));
+          const outsideY = Number(
+            Math.max(0, (target.height - catalog.depth) / 2).toFixed(2)
+          );
+          get().addFurniture({
+            assetKey: catalog.assetKey,
+            name: catalog.name,
+            category: catalog.category,
+            x: outsideX,
+            y: outsideY,
+            z: 0,
+            width: catalog.width,
+            height: catalog.depth,
+            elevationHeight: catalog.height,
+            rotation: 0,
+            color: catalog.defaultColor,
+            materialId: catalog.defaultMaterialId,
+            roughness: catalog.roughness,
+            metalness: catalog.metalness,
+            shape: catalog.shape,
+            modelUrl: catalog.modelUrl,
+            locked: false,
+            visible: true,
+            groupId: null,
+            layer: "furniture",
+          });
+          return true;
+        }
+
         const width = Math.min(catalog.width, target.width - 0.4);
         const depth = Math.min(catalog.depth, target.height - 0.4);
         const gap = 0.4;

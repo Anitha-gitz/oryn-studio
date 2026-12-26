@@ -149,6 +149,14 @@ export function FurniturePreview3D({ item }: { item: FurnitureCatalogItem }) {
         </g>
       )}
 
+      {item.shape === "person-lying" && (
+        <g>
+          <circle cx="22" cy="34" r="4.5" fill="#d8a888" />
+          <rect x="27" y="30" width="20" height="9" rx="4" fill={c} />
+          <rect x="47" y="31" width="15" height="7" rx="3" fill="#2f3238" />
+        </g>
+      )}
+
       {(item.shape === "car-sedan" || item.shape === "car-suv" || item.shape === "motorcycle") && (
         <g>
           <rect x="18" y="26" width="44" height="14" rx="4" fill={c} stroke="rgba(255,255,255,0.25)" strokeWidth="0.8" />

@@ -30,6 +30,8 @@ const placedFurnitureSchema = new mongoose.Schema(
     height: { type: Number, default: 3 },
     elevationHeight: { type: Number, default: 3 },
     rotation: { type: Number, default: 0 },
+    flipX: { type: Boolean, default: false },
+    flipY: { type: Boolean, default: false },
     color: { type: String, default: "#B8A18E" },
     materialId: { type: String, default: "wood-oak" },
     roughness: { type: Number, default: 0.7 },
@@ -47,6 +49,7 @@ const placedFurnitureSchema = new mongoose.Schema(
 export const roomSubSchema = new mongoose.Schema(
   {
     id: { type: String, required: true },
+    floorId: { type: String, default: "floor-ground" },
     name: { type: String, required: true },
     x: { type: Number, default: 0 },
     y: { type: Number, default: 0 },
@@ -74,10 +77,19 @@ const roomModelSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "DesignProject",
       required: true,
+      index: true,
+    },
+    ownerId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+      index: true,
     },
     room: { type: roomSubSchema, required: true },
   },
   { timestamps: true }
 );
+
+roomModelSchema.index({ projectId: 1, ownerId: 1 });
 
 export const Room = mongoose.model("Room", roomModelSchema);

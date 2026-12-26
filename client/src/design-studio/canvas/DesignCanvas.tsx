@@ -253,6 +253,8 @@ const DesignCanvas = ({ stageRef }: DesignCanvasProps) => {
         rotation={item.rotation}
         draggable={canDrag}
         dragBoundFunc={(pos) => {
+          // Allow parking/vehicles to move freely outside the building footprint
+          if (item.category === "parking") return pos;
           const minX = roomX + w / 2;
           const maxX = roomX + roomW - w / 2;
           const minY = roomY + h / 2;
@@ -264,7 +266,7 @@ const DesignCanvas = ({ stageRef }: DesignCanvasProps) => {
         }}
         onClick={(e) => {
           e.cancelBubble = true;
-          setSelectedElement(item.id, e.evt.shiftKey);
+          setSelectedElement(item.id, e.evt.shiftKey || e.evt.ctrlKey || e.evt.metaKey);
         }}
         onTap={() => setSelectedElement(item.id)}
         onDragStart={() => {
@@ -442,7 +444,7 @@ const DesignCanvas = ({ stageRef }: DesignCanvasProps) => {
                       shadowOpacity={0.28}
                       onClick={(e) => {
                         e.cancelBubble = true;
-                        setSelectedElement(room.id, e.evt.shiftKey);
+                        setSelectedElement(room.id, e.evt.shiftKey || e.evt.ctrlKey || e.evt.metaKey);
                       }}
                     />
 
@@ -641,7 +643,7 @@ const DesignCanvas = ({ stageRef }: DesignCanvasProps) => {
                     draggable={activeTool === "select"}
                     onClick={(e) => {
                       e.cancelBubble = true;
-                      setSelectedElement(b.id, e.evt.shiftKey);
+                      setSelectedElement(b.id, e.evt.shiftKey || e.evt.ctrlKey || e.evt.metaKey);
                     }}
                     onDragEnd={(e) => {
                       const nextX = snapValue(
@@ -693,7 +695,7 @@ const DesignCanvas = ({ stageRef }: DesignCanvasProps) => {
                     draggable={activeTool === "select"}
                     onClick={(e) => {
                       e.cancelBubble = true;
-                      setSelectedElement(wall.id, e.evt.shiftKey);
+                      setSelectedElement(wall.id, e.evt.shiftKey || e.evt.ctrlKey || e.evt.metaKey);
                     }}
                     onDragEnd={(e) => {
                       const dx = snapValue(

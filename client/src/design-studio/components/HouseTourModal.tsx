@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { ContactShadows, Grid } from "@react-three/drei";
+import { ContactShadows, Grid, OrbitControls } from "@react-three/drei";
+import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import * as THREE from "three";
 import { Play, Pause, RotateCcw, X, Footprints } from "lucide-react";
 import { useEditorStore } from "../store/editorStore";
@@ -19,14 +20,17 @@ function TourCamera({
   restartSeq,
   onLabelChange,
   onFinished,
+  onUserInteract,
 }: {
   waypoints: Waypoint[];
   playing: boolean;
   restartSeq: number;
   onLabelChange: (label: string) => void;
   onFinished: () => void;
+  onUserInteract: () => void;
 }) {
   const { camera } = useThree();
+  const controlsRef = useRef<OrbitControlsImpl | null>(null);
   const segIdx = useRef(0);
   const segT = useRef(0);
   const targetVec = useMemo(() => new THREE.Vector3(), []);
@@ -37,7 +41,12 @@ function TourCamera({
     segT.current = 0;
     if (waypoints[0]) {
       camera.position.set(...waypoints[0].pos);
-      camera.lookAt(...waypoints[0].look);
+      if (controlsRef.current) {
+        controlsRef.current.target.set(...waypoints[0].look);
+        controlsRef.current.update();
+      } else {
+        camera.lookAt(...waypoints[0].look);
+      }
       onLabelChange(waypoints[0].label);
     }
   }, [restartSeq, waypoints, camera, onLabelChange]);
@@ -45,7 +54,7 @@ function TourCamera({
   useFrame((_, delta) => {
     if (!playing || waypoints.length < 2) return;
     const dt = Math.min(delta, 0.05);
-    const speed = 0.24; // smooth cinematic ~4s per room stop
+    const speed = 0.2; // relaxed smooth ~5s per room stop
     segT.current += dt * speed;
 
     if (segT.current >= 1) {
@@ -61,7 +70,6 @@ function TourCamera({
 
     const a = waypoints[segIdx.current];
     const b = waypoints[segIdx.current + 1];
-    // smoothstep easing
     const t = segT.current;
     const s = t * t * (3 - 2 * t);
 
@@ -77,10 +85,29 @@ function TourCamera({
     );
 
     camera.position.copy(posVec);
-    camera.lookAt(targetVec);
+    if (controlsRef.current) {
+      controlsRef.current.target.copy(targetVec);
+      controlsRef.current.update();
+    } else {
+      camera.lookAt(targetVec);
+    }
   });
 
-  return null;
+  // Full 360° interactive camera rotation (horizontal & vertical) throughout the tour
+  return (
+    <OrbitControls
+      ref={controlsRef}
+      makeDefault
+      enableDamping
+      dampingFactor={0.08}
+      enablePan
+      enableZoom
+      minDistance={3}
+      maxDistance={90}
+      maxPolarAngle={Math.PI * 0.495}
+      onStart={onUserInteract}
+    />
+  );
 }
 
 interface HouseTourModalProps {
@@ -120,13 +147,13 @@ export default function HouseTourModal({ open, onClose }: HouseTourModalProps) {
     const list: Waypoint[] = [
       {
         label: "Outside Exterior Entrance",
-        pos: [doorX + 2, ey0 + 5.6, doorZ + 18],
-        look: [doorX, ey0 + 4.4, doorZ],
+        pos: [doorX + 6, ey0 + 10.5, doorZ + 28],
+        look: [doorX, ey0 + 4.2, doorZ],
       },
       {
-        label: "Entering Front Door",
-        pos: [doorX, ey0 + 5.2, doorZ + 2.5],
-        look: [first.x + first.width / 2, ey0 + 4.2, first.y + first.height * 0.4],
+        label: "Approaching Front Door",
+        pos: [doorX, ey0 + 6.4, doorZ + 11],
+        look: [first.x + first.width / 2, ey0 + 4.0, first.y + first.height * 0.4],
       },
     ];
 
@@ -137,17 +164,17 @@ export default function HouseTourModal({ open, onClose }: HouseTourModalProps) {
       const cz = r.y + r.height / 2;
       list.push({
         label: `${fl?.name ?? "Ground Floor"} · ${r.name}`,
-        pos: [cx - r.width * 0.22, ey + 5.2, cz + r.height * 0.28],
-        look: [cx + r.width * 0.14, ey + 3.2, cz - r.height * 0.25],
+        pos: [cx - r.width * 0.36, ey + 6.8, cz + r.height * 0.44],
+        look: [cx + r.width * 0.1, ey + 2.8, cz - r.height * 0.2],
       });
     });
 
-    // Final architectural pullback
+    // Wide 360° architectural pullback
     const maxW = Math.max(...rooms.map((r) => r.x + r.width));
     const maxD = Math.max(...rooms.map((r) => r.y + r.height));
     list.push({
-      label: "Complete Home Overview",
-      pos: [maxW + 14, 18, maxD + 16],
+      label: "360° Home Overview (Drag to Orbit)",
+      pos: [maxW + 24, 24, maxD + 26],
       look: [maxW / 2, 4, maxD / 2],
     });
 
@@ -202,7 +229,7 @@ export default function HouseTourModal({ open, onClose }: HouseTourModalProps) {
         <Canvas
           shadows
           dpr={[1, 2]}
-          camera={{ fov: 50, near: 0.1, far: 300, position: [16, 6, 26] }}
+          camera={{ fov: 58, near: 0.1, far: 350, position: [24, 11, 34] }}
         >
           <color attach="background" args={["#231a1f"]} />
           <fog attach="fog" args={["#231a1f", 42, 120]} />
@@ -294,6 +321,7 @@ export default function HouseTourModal({ open, onClose }: HouseTourModalProps) {
             restartSeq={restartSeq}
             onLabelChange={setCurrentLabel}
             onFinished={() => setPlaying(false)}
+            onUserInteract={() => setPlaying(false)}
           />
         </Canvas>
 

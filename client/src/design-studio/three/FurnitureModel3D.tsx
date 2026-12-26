@@ -651,6 +651,31 @@ export function FurnitureModel3D({
           </group>
         );
 
+      case "person-lying":
+        return (
+          <group>
+            {/* Head on pillow side */}
+            <mesh position={[0, h * 0.48, -d * 0.38]} castShadow>
+              <sphereGeometry args={[h * 0.34, 16, 16]} />
+              <meshStandardMaterial color="#d8a888" roughness={0.75} />
+            </mesh>
+            {/* Torso horizontal */}
+            <mesh position={[0, h * 0.38, -d * 0.08]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+              <capsuleGeometry args={[w * 0.22, d * 0.34, 6, 12]} />
+              <meshStandardMaterial {...matProps} />
+            </mesh>
+            {/* Legs stretched horizontally */}
+            <mesh position={[-w * 0.14, h * 0.3, d * 0.26]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+              <capsuleGeometry args={[0.14, d * 0.36, 4, 8]} />
+              <meshStandardMaterial color="#2f3238" roughness={0.85} />
+            </mesh>
+            <mesh position={[w * 0.14, h * 0.3, d * 0.26]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+              <capsuleGeometry args={[0.14, d * 0.36, 4, 8]} />
+              <meshStandardMaterial color="#2f3238" roughness={0.85} />
+            </mesh>
+          </group>
+        );
+
       case "car-sedan":
       case "car-suv": {
         const isSuv = item.shape === "car-suv";
@@ -954,14 +979,14 @@ export function FurnitureModel3D({
         onPointerDown={(event) => {
           if (isEditing || item.locked || event.button !== 0) return;
           event.stopPropagation();
-          onSelect(item.id, event.shiftKey);
+          onSelect(item.id, event.shiftKey || event.ctrlKey || event.metaKey);
           if (onStartDirectDrag) {
             onStartDirectDrag(item.id, event.point.x - cx, event.point.z - cz);
           }
         }}
         onClick={(event) => {
           event.stopPropagation();
-          onSelect(item.id, event.shiftKey);
+          onSelect(item.id, event.shiftKey || event.ctrlKey || event.metaKey);
         }}
         onDoubleClick={(event) => {
           event.stopPropagation();
