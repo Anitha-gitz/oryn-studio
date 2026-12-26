@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   X,
   RotateCw,
@@ -43,6 +43,37 @@ export default function ContextualInspector({
   } = useEditorStore();
 
   const [openSection, setOpenSection] = useState<string>("rotate");
+  const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null);
+  const dragOffsetRef = useRef<{ dx: number; dy: number } | null>(null);
+
+  // Reset custom dragged position whenever a new right-click origin opens
+  useEffect(() => {
+    setDragPos(null);
+  }, [position?.x, position?.y, open]);
+
+  useEffect(() => {
+    const onMove = (e: MouseEvent) => {
+      if (!dragOffsetRef.current) return;
+      const nextX = Math.max(
+        8,
+        Math.min(window.innerWidth - 288, e.clientX - dragOffsetRef.current.dx)
+      );
+      const nextY = Math.max(
+        40,
+        Math.min(window.innerHeight - 120, e.clientY - dragOffsetRef.current.dy)
+      );
+      setDragPos({ x: nextX, y: nextY });
+    };
+    const onUp = () => {
+      dragOffsetRef.current = null;
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+    return () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+  }, []);
 
   if (!open) return null;
 
@@ -57,12 +88,14 @@ export default function ContextualInspector({
 
   // Smart positioning clamped strictly inside the visible browser viewport
   const maxPopupH = Math.max(260, window.innerHeight - 96);
-  const left = position
+  const defaultLeft = position
     ? Math.max(12, Math.min(window.innerWidth - 296, position.x + 12))
     : Math.max(12, window.innerWidth - 300);
-  const top = position
+  const defaultTop = position
     ? Math.max(78, Math.min(window.innerHeight - Math.min(440, maxPopupH) - 16, position.y - 16))
     : 82;
+  const left = dragPos?.x ?? defaultLeft;
+  const top = dragPos?.y ?? defaultTop;
 
   const isMulti = selectedItems.length > 1;
 
@@ -99,8 +132,18 @@ export default function ContextualInspector({
       onWheel={(e) => e.stopPropagation()}
       className="fixed z-50 flex w-[280px] flex-col overflow-hidden rounded-xl border border-[#f8be38]/35 bg-[#1e1419]/98 text-white shadow-2xl backdrop-blur-md"
     >
-      {/* Compact Sticky Header */}
-      <div className="flex h-8 shrink-0 items-center justify-between border-b border-white/10 bg-[#170e13] px-3">
+      {/* Draggable Sticky Header (like a floating Chrome tab) */}
+      <div
+        onMouseDown={(e) => {
+          if ((e.target as HTMLElement).closest("button")) return;
+          dragOffsetRef.current = {
+            dx: e.clientX - left,
+            dy: e.clientY - top,
+          };
+        }}
+        title="Drag header to move inspector"
+        className="flex h-8 shrink-0 cursor-grab items-center justify-between border-b border-white/10 bg-[#170e13] px-3 select-none active:cursor-grabbing"
+      >
         <span className="truncate text-[10px] font-semibold tracking-wider text-[#f8be38] uppercase">
           {isMulti
             ? `${selectedItems.length} Objects Selected`

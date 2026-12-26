@@ -458,7 +458,11 @@ interface EditorState {
 
   addFurniture: (item: Partial<FurnitureItem> & { name: string; category: FurnitureItem["category"]; width: number; height: number; x: number; y: number; color: string }) => void;
   addFurnitureFromCatalog: (catalog: FurnitureCatalogItem) => boolean;
-  updateFurniture: (id: string, updates: Partial<Omit<FurnitureItem, "id">>) => void;
+  updateFurniture: (
+    id: string,
+    updates: Partial<Omit<FurnitureItem, "id">>,
+    options?: { skipHistory?: boolean }
+  ) => void;
   deleteFurniture: (id: string) => void;
   duplicateSelectedFurniture: () => void;
   copySelected: () => void;
@@ -1184,7 +1188,7 @@ export const useEditorStore = create<EditorState>()(
         return true;
       },
 
-      updateFurniture: (id, updates) =>
+      updateFurniture: (id, updates, options) =>
         set((state) => {
           const rooms = state.rooms.map((r) => ({
             ...r,
@@ -1192,6 +1196,13 @@ export const useEditorStore = create<EditorState>()(
               item.id === id ? { ...item, ...updates } : item
             ),
           }));
+          if (options?.skipHistory) {
+            return {
+              rooms,
+              room: syncActiveRoom(rooms, state.activeRoomId),
+              saveStatus: state.projectId ? ("unsaved" as const) : ("local" as const),
+            };
+          }
           return {
             ...pushHistory(state),
             rooms,

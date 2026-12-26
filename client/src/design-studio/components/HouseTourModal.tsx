@@ -160,8 +160,11 @@ export default function HouseTourModal({ open, onClose }: HouseTourModalProps) {
   const glCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
 
-  // Exact duration rule: 1 floor = 30s, 2+ floors = 60s (1 minute)
-  const totalDurationSec = floors.length > 1 ? 60 : 30;
+  // Exact duration rule: 20 seconds per floor (1 floor = 20s, 2 floors = 40s, etc.)
+  const totalDurationSec = Math.max(1, floors.length) * 20;
+  const durationLabel = `${Math.floor(totalDurationSec / 60)}:${String(
+    totalDurationSec % 60
+  ).padStart(2, "0")}`;
 
   // Build waypoints starting outside the ACTUAL main door on ANY wall direction
   const waypoints = useMemo<Waypoint[]>(() => {
@@ -264,45 +267,70 @@ export default function HouseTourModal({ open, onClose }: HouseTourModalProps) {
   }, [rooms, floors]);
 
   const stopRecording = () => {
-    if (recorderRef.current && recorderRef.current.state !== "inactive") {
-      recorderRef.current.stop();
+    const rec = recorderRef.current;
+    if (rec && rec.state !== "inactive") {
+      try {
+        rec.requestData();
+      } catch {
+        // ignore if unsupported in current state
+      }
+      rec.stop();
     }
     setRecording(false);
   };
 
   const startDownloadRecording = () => {
     const canvas = glCanvasRef.current;
-    if (!canvas || typeof MediaRecorder === "undefined") {
-      alert("Video recording is not supported in this browser.");
+    if (!canvas || typeof MediaRecorder === "undefined" || !canvas.captureStream) {
+      alert("Video recording is not supported in this browser. Please try Chrome or Edge.");
       return;
     }
 
+    const candidates = [
+      "video/webm;codecs=vp9",
+      "video/webm;codecs=vp8",
+      "video/webm",
+    ];
+    const mimeType = candidates.find((t) => MediaRecorder.isTypeSupported(t)) || "video/webm";
+
     const stream = canvas.captureStream(30);
-    const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9")
-      ? "video/webm;codecs=vp9"
-      : "video/webm";
-    const recorder = new MediaRecorder(stream, { mimeType: mime });
+    const recorder = new MediaRecorder(stream, {
+      mimeType,
+      videoBitsPerSecond: 2_500_000,
+    });
     const chunks: BlobPart[] = [];
 
     recorder.ondataavailable = (e) => {
       if (e.data && e.data.size > 0) chunks.push(e.data);
     };
+    recorder.onerror = () => {
+      setRecording(false);
+      alert("Recording failed in this browser. Try closing heavy tabs and retry.");
+    };
     recorder.onstop = () => {
-      const blob = new Blob(chunks, { type: "video/webm" });
+      if (chunks.length === 0) {
+        recorderRef.current = null;
+        return;
+      }
+      const blob = new Blob(chunks, { type: mimeType });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       const safeName = projectName.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "oryn";
       a.href = url;
       a.download = `${safeName}-house-tour.webm`;
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 3000);
+      recorderRef.current = null;
     };
 
     recorderRef.current = recorder;
     setRestartSeq((s) => s + 1);
     setPlaying(true);
     setRecording(true);
-    recorder.start();
+    // Timeslice of 250ms ensures chunks flush reliably so output is complete & playable
+    recorder.start(250);
   };
 
   if (!open) return null;
@@ -320,7 +348,7 @@ export default function HouseTourModal({ open, onClose }: HouseTourModalProps) {
             {currentLabel}
           </span>
           <span className="rounded bg-white/10 px-2 py-0.5 font-mono text-[10px] text-[#f8be38]">
-            {totalDurationSec === 60 ? "1:00" : "0:30"}
+            {durationLabel}
           </span>
         </div>
 
@@ -340,9 +368,9 @@ export default function HouseTourModal({ open, onClose }: HouseTourModalProps) {
       <div className="relative min-h-0 flex-1">
         <Canvas
           shadows
-          dpr={[1, 2]}
+          dpr={[1, 1.5]}
           camera={{ fov: 62, near: 0.1, far: 400, position: [28, 13, 38] }}
-          gl={{ preserveDrawingBuffer: true, antialias: true }}
+          gl={{ preserveDrawingBuffer: true, antialias: true, powerPreference: "high-performance" }}
           onCreated={({ gl }) => {
             glCanvasRef.current = gl.domElement;
           }}
@@ -356,7 +384,7 @@ export default function HouseTourModal({ open, onClose }: HouseTourModalProps) {
             intensity={1.55}
             color="#fff4e0"
             castShadow
-            shadow-mapSize={[2048, 2048]}
+            shadow-mapSize={[1024, 1024]}
           />
           <Grid args={[140, 140]} cellSize={2} sectionSize={10} cellColor="#5a4c53" sectionColor="#7a6670" infiniteGrid position={[0, -0.22, 0]} />
           <ContactShadows position={[0, -0.19, 0]} opacity={0.42} scale={60} blur={2} far={12} />

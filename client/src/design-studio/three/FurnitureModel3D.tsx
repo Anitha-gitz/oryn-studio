@@ -1,4 +1,4 @@
-import { Suspense, useMemo, useRef } from "react";
+import { memo, Suspense, useMemo, useRef } from "react";
 import { TransformControls, useGLTF } from "@react-three/drei";
 import type * as THREE from "three";
 import type { FurnitureItem } from "../types/design.types";
@@ -37,7 +37,7 @@ function GLBAsset({ url, width, height, depth }: { url: string; width: number; h
   );
 }
 
-export function FurnitureModel3D({
+export const FurnitureModel3D = memo(function FurnitureModel3D({
   item,
   roomOriginX,
   roomOriginZ,
@@ -1131,4 +1131,4 @@ export function FurnitureModel3D({
       )}
     </>
   );
-}
+});

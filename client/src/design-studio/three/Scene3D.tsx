@@ -257,10 +257,11 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
         const clampedY = allowOutside
           ? nextY
           : Math.max(0.1, Math.min(room.height - item.height - 0.1, nextY));
-        state.updateFurniture(item.id, {
-          x: clampedX,
-          y: clampedY,
-        });
+        state.updateFurniture(
+          item.id,
+          { x: clampedX, y: clampedY },
+          { skipHistory: true }
+        );
       } else {
         const room = state.rooms.find((r) => r.id === directDrag.id);
         if (!room) return;
@@ -544,9 +545,9 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
     >
       <Canvas
         shadows
-        dpr={[1, 2]}
+        dpr={[1, 1.5]}
         camera={{ fov: 46, near: 0.1, far: 300, position: [22, 18, 22] }}
-        gl={{ preserveDrawingBuffer: true, antialias: true }}
+        gl={{ preserveDrawingBuffer: true, antialias: true, powerPreference: "high-performance" }}
         onCreated={({ gl }) => {
           if (canvasRef && "current" in canvasRef) {
             (canvasRef as React.MutableRefObject<HTMLCanvasElement | null>).current =
@@ -574,7 +575,7 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
           intensity={settings.directionalIntensity}
           color={settings.sunColor}
           castShadow
-          shadow-mapSize={[2048, 2048]}
+          shadow-mapSize={[1024, 1024]}
           shadow-camera-left={-30}
           shadow-camera-right={30}
           shadow-camera-top={30}

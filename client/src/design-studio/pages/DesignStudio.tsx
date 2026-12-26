@@ -30,6 +30,8 @@ import {
   Sun,
   Moon,
   Play,
+  Maximize2,
+  Minimize2,
 } from "lucide-react";
 import HelpGuideModal from "../components/HelpGuideModal";
 import RotateDeviceModal from "../components/RotateDeviceModal";
@@ -104,7 +106,26 @@ const DesignStudio = () => {
     pos: { x: number; y: number } | null;
   }>({ open: false, pos: null });
   const [showAuth, setShowAuth] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [mobileLeftOpen, setMobileLeftOpen] = useState(false);
+
+  useEffect(() => {
+    const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", onFs);
+    return () => document.removeEventListener("fullscreenchange", onFs);
+  }, []);
+
+  const toggleFullscreen = async () => {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      } else {
+        await document.exitFullscreen();
+      }
+    } catch {
+      // Browser may block fullscreen on unsupported devices
+    }
+  };
   const [mobileRightOpen, setMobileRightOpen] = useState(false);
   const [nowTick, setNowTick] = useState(() => Date.now());
   const [showHelp, setShowHelp] = useState(() => {
@@ -526,28 +547,38 @@ const DesignStudio = () => {
 
           <button
             type="button"
-            onClick={handleShare}
-            className="hidden h-[26px] items-center gap-1 rounded-md border border-white/15 px-2.5 text-[10px] font-medium leading-none text-white/80 transition hover:border-[#BFD8EF] hover:text-white md:inline-flex"
+            onClick={toggleFullscreen}
+            title={isFullscreen ? "Exit Full Screen" : "Enter Full Screen"}
+            aria-label={isFullscreen ? "Exit Full Screen" : "Enter Full Screen"}
+            className="inline-flex h-[24px] w-[24px] items-center justify-center rounded-md border border-white/15 text-white/75 transition hover:border-[#f8be38] hover:text-[#f8be38]"
           >
-            <Share2 size={12} /> Share
+            {isFullscreen ? <Minimize2 size={11} /> : <Maximize2 size={11} />}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleShare}
+            className="hidden h-[24px] items-center gap-1 rounded-md border border-white/15 px-2 text-[9px] font-medium leading-none text-white/80 transition hover:border-[#BFD8EF] hover:text-white md:inline-flex"
+          >
+            <Share2 size={11} /> Share
           </button>
 
           <button
             type="button"
             onClick={() => setShowTour(true)}
             title="Start First-Person House Tour Preview"
-            className="inline-flex h-[26px] items-center gap-1 rounded-md border border-[#f8be38]/45 bg-[#860239]/55 px-2.5 text-[10px] font-semibold leading-none text-[#F8F7F5] transition hover:bg-[#ad084d]"
+            className="inline-flex h-[24px] items-center gap-1 rounded-md border border-[#f8be38]/45 bg-[#860239]/55 px-2 text-[9px] font-semibold leading-none text-[#F8F7F5] transition hover:bg-[#ad084d]"
           >
-            <Play size={11} />
+            <Play size={10} />
             <span className="hidden sm:inline">Preview</span>
           </button>
 
           <button
             type="button"
             onClick={() => setShowExport(true)}
-            className="inline-flex h-[26px] items-center gap-1 rounded-md border border-[#BFD8EF]/40 bg-[#BFD8EF]/10 px-2.5 text-[10px] font-medium leading-none text-[#DCEBFA] transition hover:border-[#f8be38] hover:text-[#f8be38]"
+            className="inline-flex h-[24px] items-center gap-1 rounded-md border border-[#BFD8EF]/40 bg-[#BFD8EF]/10 px-2 text-[9px] font-medium leading-none text-[#DCEBFA] transition hover:border-[#f8be38] hover:text-[#f8be38]"
           >
-            <Download size={12} />
+            <Download size={11} />
             <span className="hidden sm:inline">Export</span>
           </button>
 

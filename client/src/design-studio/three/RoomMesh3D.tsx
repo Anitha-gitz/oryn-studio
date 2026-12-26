@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import type { Room, WallSide } from "../types/design.types";
 import { getMaterialById } from "../data/materialLibrary";
 import { getProceduralTexture } from "../utils/textures";
@@ -37,7 +37,7 @@ interface WallPiece {
   size: [number, number, number];
 }
 
-export function RoomMesh3D({
+export const RoomMesh3D = memo(function RoomMesh3D({
   room,
   elevationY = 0,
   allRooms = [],
@@ -529,4 +529,4 @@ export function RoomMesh3D({
         ))}
     </group>
   );
-}
+});
