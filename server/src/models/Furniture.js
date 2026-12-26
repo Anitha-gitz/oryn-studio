@@ -27,6 +27,7 @@ const furnitureSchema = new mongoose.Schema(
         "bathroom",
         "dining",
         "lighting",
+        "electrical",
         "decor",
         "storage",
         "people",

@@ -868,6 +868,122 @@ export function FurnitureModel3D({
         );
       }
 
+      case "ceiling-fan":
+        return (
+          <group>
+            {/* Downrod & canopy */}
+            <mesh position={[0, h * 0.78, 0]}>
+              <cylinderGeometry args={[0.08, 0.08, h * 0.45, 10]} />
+              <meshStandardMaterial {...matProps} metalness={0.8} roughness={0.28} />
+            </mesh>
+            {/* Hub */}
+            <mesh position={[0, h * 0.48, 0]} castShadow>
+              <cylinderGeometry args={[0.42, 0.36, 0.28, 20]} />
+              <meshStandardMaterial {...matProps} metalness={0.78} roughness={0.25} />
+            </mesh>
+            {/* 3 Blades */}
+            {[0, (Math.PI * 2) / 3, (Math.PI * 4) / 3].map((ang, i) => (
+              <group key={i} position={[0, h * 0.48, 0]} rotation={[0, ang, 0]}>
+                <mesh position={[w * 0.26, 0, 0]} castShadow>
+                  <boxGeometry args={[w * 0.44, 0.06, 0.38]} />
+                  <meshStandardMaterial {...matProps} />
+                </mesh>
+              </group>
+            ))}
+          </group>
+        );
+
+      case "ac-split":
+        return (
+          <group>
+            <mesh position={[0, h * 0.5, 0]} castShadow receiveShadow>
+              <boxGeometry args={[w, h, d]} />
+              <meshStandardMaterial color={item.color} roughness={0.26} metalness={0.12} />
+            </mesh>
+            <mesh position={[0, h * 0.16, d * 0.48]}>
+              <boxGeometry args={[w * 0.9, 0.14, 0.08]} />
+              <meshStandardMaterial color="#2b292d" roughness={0.5} />
+            </mesh>
+            <mesh position={[w * 0.36, h * 0.72, d * 0.51]}>
+              <boxGeometry args={[0.36, 0.14, 0.04]} />
+              <meshStandardMaterial color="#67b3ff" emissive="#67b3ff" emissiveIntensity={0.6} />
+            </mesh>
+          </group>
+        );
+
+      case "ac-outdoor":
+        return (
+          <group>
+            <mesh position={[0, h * 0.5, 0]} castShadow receiveShadow>
+              <boxGeometry args={[w, h, d]} />
+              <meshStandardMaterial color={item.color} roughness={0.5} metalness={0.55} />
+            </mesh>
+            <mesh position={[-w * 0.15, h * 0.5, d * 0.51]} rotation={[Math.PI / 2, 0, 0]}>
+              <cylinderGeometry args={[h * 0.34, h * 0.34, 0.08, 20]} />
+              <meshStandardMaterial color="#2c2a2e" roughness={0.6} metalness={0.6} />
+            </mesh>
+          </group>
+        );
+
+      case "switchboard":
+      case "socket":
+        return (
+          <group>
+            <mesh position={[0, h * 0.5, 0]} castShadow>
+              <boxGeometry args={[w, h, d]} />
+              <meshStandardMaterial color={item.color} roughness={0.25} />
+            </mesh>
+            <mesh position={[0, h * 0.5, d * 0.52]}>
+              <boxGeometry args={[w * 0.68, h * 0.55, 0.04]} />
+              <meshStandardMaterial color="#9aa0a6" roughness={0.35} metalness={0.3} />
+            </mesh>
+          </group>
+        );
+
+      case "window-screen":
+        return (
+          <mesh position={[0, h * 0.5, 0]}>
+            <boxGeometry args={[w, h, Math.max(0.08, d)]} />
+            <meshStandardMaterial
+              color={item.color}
+              transparent
+              opacity={0.38}
+              roughness={0.75}
+              metalness={0.35}
+            />
+          </mesh>
+        );
+
+      case "window-blinds":
+        return (
+          <group>
+            {Array.from({ length: 12 }, (_, i) => (
+              <mesh key={i} position={[0, (i + 0.5) * (h / 12), 0]} rotation={[0.25, 0, 0]}>
+                <boxGeometry args={[w, 0.08, Math.max(0.18, d)]} />
+                <meshStandardMaterial color={item.color} roughness={0.55} />
+              </mesh>
+            ))}
+          </group>
+        );
+
+      case "curtains":
+        return (
+          <group>
+            {/* Curtain rod */}
+            <mesh position={[0, h - 0.12, 0]} rotation={[0, 0, Math.PI / 2]}>
+              <cylinderGeometry args={[0.06, 0.06, w + 0.4, 12]} />
+              <meshStandardMaterial color="#f8be38" metalness={0.85} roughness={0.25} />
+            </mesh>
+            {/* Left & Right draped panels */}
+            {[-w * 0.36, w * 0.36].map((cx, i) => (
+              <mesh key={i} position={[cx, h * 0.49, 0]} castShadow receiveShadow>
+                <boxGeometry args={[w * 0.28, h * 0.96, Math.max(0.32, d)]} />
+                <meshStandardMaterial {...matProps} roughness={0.9} />
+              </mesh>
+            ))}
+          </group>
+        );
+
       case "stair-spiral": {
         const steps = 14;
         const rise = h / steps;

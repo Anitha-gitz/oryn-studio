@@ -192,6 +192,29 @@ export function FurniturePreview3D({ item }: { item: FurnitureCatalogItem }) {
         </g>
       )}
 
+      {item.shape === "ceiling-fan" && (
+        <g>
+          <circle cx="40" cy="28" r="5" fill="#f8be38" />
+          <ellipse cx="40" cy="14" rx="4" ry="11" fill={c} />
+          <ellipse cx="26" cy="34" rx="12" ry="4" transform="rotate(-25 26 34)" fill={c} />
+          <ellipse cx="54" cy="34" rx="12" ry="4" transform="rotate(25 54 34)" fill={c} />
+        </g>
+      )}
+
+      {(item.shape === "ac-split" || item.shape === "ac-outdoor" || item.shape === "switchboard" || item.shape === "socket" || item.shape === "window-screen" || item.shape === "window-blinds" || item.shape === "curtains") && (
+        <g>
+          <rect x="20" y="18" width="40" height="22" rx="3" fill={c} stroke="rgba(255,255,255,0.28)" strokeWidth="0.9" />
+          {item.shape === "curtains" ? (
+            <>
+              <line x1="20" y1="16" x2="60" y2="16" stroke="#f8be38" strokeWidth="2" />
+              <line x1="40" y1="18" x2="40" y2="40" stroke="rgba(0,0,0,0.45)" strokeWidth="2" />
+            </>
+          ) : (
+            <line x1="25" y1="29" x2="55" y2="29" stroke="rgba(0,0,0,0.35)" strokeWidth="1.5" />
+          )}
+        </g>
+      )}
+
       {(item.shape === "sink" || item.shape === "hob" || item.shape === "chimney" || item.shape === "oven" || item.shape === "shower" || item.shape === "mirror" || item.shape === "faucet" || item.shape === "pendant-light" || item.shape === "ceiling-light" || item.shape === "spotlight" || item.shape === "wall-light" || item.shape === "led-strip") && (
         <g>
           <rect x="24" y="16" width="32" height="24" rx="4" fill={c} stroke="rgba(255,255,255,0.25)" strokeWidth="0.8" />

@@ -55,13 +55,14 @@ export default function ContextualInspector({
       ? selectedItems[0]
       : allFurniture.find((f) => f.id === selectedElementId) ?? null;
 
-  // Smart positioning so popup never clips outside viewport
+  // Smart positioning clamped strictly inside the visible browser viewport
+  const maxPopupH = Math.max(260, window.innerHeight - 96);
   const left = position
     ? Math.max(12, Math.min(window.innerWidth - 296, position.x + 12))
-    : window.innerWidth - 304;
+    : Math.max(12, window.innerWidth - 300);
   const top = position
-    ? Math.max(76, Math.min(window.innerHeight - 460, position.y - 20))
-    : 84;
+    ? Math.max(78, Math.min(window.innerHeight - Math.min(440, maxPopupH) - 16, position.y - 16))
+    : 82;
 
   const isMulti = selectedItems.length > 1;
 
@@ -93,12 +94,13 @@ export default function ContextualInspector({
 
   return (
     <div
-      style={{ left, top }}
+      style={{ left, top, maxHeight: `${maxPopupH}px` }}
       onContextMenu={(e) => e.preventDefault()}
-      className="fixed z-50 flex max-h-[76vh] w-[280px] flex-col overflow-hidden rounded-xl border border-[#f8be38]/35 bg-[#1e1419]/98 text-white shadow-2xl backdrop-blur-md"
+      onWheel={(e) => e.stopPropagation()}
+      className="fixed z-50 flex w-[280px] flex-col overflow-hidden rounded-xl border border-[#f8be38]/35 bg-[#1e1419]/98 text-white shadow-2xl backdrop-blur-md"
     >
-      {/* Compact Header */}
-      <div className="flex h-9 shrink-0 items-center justify-between border-b border-white/10 px-3">
+      {/* Compact Sticky Header */}
+      <div className="flex h-8 shrink-0 items-center justify-between border-b border-white/10 bg-[#170e13] px-3">
         <span className="truncate text-[10px] font-semibold tracking-wider text-[#f8be38] uppercase">
           {isMulti
             ? `${selectedItems.length} Objects Selected`
@@ -116,7 +118,7 @@ export default function ContextualInspector({
         </button>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y [scrollbar-color:#7a606c_transparent] [scrollbar-width:thin]">
         {isMulti ? (
           <div className="space-y-3 p-3">
             {/* Quick Multi-Actions */}
@@ -249,6 +251,41 @@ export default function ContextualInspector({
                 <Trash2 size={13} /> Delete
               </button>
             </div>
+
+            {/* Indoor / Outdoor Staircase Placement */}
+            {singleFurn.category === "staircase" && (
+              <div className="space-y-1.5 px-3 py-2.5">
+                <p className="text-[10px] font-semibold text-[#BFD8EF]">
+                  Staircase Placement
+                </p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {(["indoor", "outdoor"] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => {
+                        const parentRoom = rooms.find((r) =>
+                          r.furniture.some((f) => f.id === singleFurn.id)
+                        );
+                        updateFurniture(singleFurn.id, {
+                          placement: mode,
+                          ...(mode === "outdoor" && parentRoom
+                            ? { x: Number((parentRoom.width + 1.5).toFixed(2)) }
+                            : {}),
+                        });
+                      }}
+                      className={`rounded border py-1 text-[10px] font-medium capitalize transition ${
+                        (singleFurn.placement ?? "indoor") === mode
+                          ? "border-[#f8be38] bg-[#f8be38]/20 text-[#f8be38]"
+                          : "border-white/15 text-white/70 hover:border-white/40"
+                      }`}
+                    >
+                      {mode}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Rotate & Flip Accordion */}
             <div>

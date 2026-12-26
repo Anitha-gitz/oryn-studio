@@ -162,19 +162,45 @@ export default function HouseTourModal({ open, onClose }: HouseTourModalProps) {
       const ey = fl?.elevationY ?? 0;
       const cx = r.x + r.width / 2;
       const cz = r.y + r.height / 2;
-      list.push({
-        label: `${fl?.name ?? "Ground Floor"} · ${r.name}`,
-        pos: [cx - r.width * 0.36, ey + 6.8, cz + r.height * 0.44],
-        look: [cx + r.width * 0.1, ey + 2.8, cz - r.height * 0.2],
-      });
+      const roomLabel = `${fl?.name ?? "Ground Floor"} · ${r.name}`;
+      // Four-direction panoramic inspection inside every room (Front, Right, Back, Left)
+      list.push(
+        {
+          label: `${roomLabel} (Front)`,
+          pos: [cx, ey + 6.4, cz + r.height * 0.42],
+          look: [cx, ey + 3.0, cz - r.height * 0.4],
+        },
+        {
+          label: `${roomLabel} (Right)`,
+          pos: [cx - r.width * 0.38, ey + 6.4, cz],
+          look: [cx + r.width * 0.4, ey + 3.0, cz],
+        },
+        {
+          label: `${roomLabel} (Back)`,
+          pos: [cx, ey + 6.4, cz - r.height * 0.42],
+          look: [cx, ey + 3.0, cz + r.height * 0.4],
+        },
+        {
+          label: `${roomLabel} (Left)`,
+          pos: [cx + r.width * 0.38, ey + 6.4, cz],
+          look: [cx - r.width * 0.4, ey + 3.0, cz],
+        }
+      );
     });
 
-    // Wide 360° architectural pullback
+    // Smooth Top-View layout inspection
     const maxW = Math.max(...rooms.map((r) => r.x + r.width));
     const maxD = Math.max(...rooms.map((r) => r.y + r.height));
     list.push({
+      label: "Top View · Complete Floor Plan",
+      pos: [maxW / 2, Math.max(30, Math.max(maxW, maxD) * 1.45), maxD / 2 + 0.1],
+      look: [maxW / 2, 0, maxD / 2],
+    });
+
+    // Wide 360° architectural pullback
+    list.push({
       label: "360° Home Overview (Drag to Orbit)",
-      pos: [maxW + 24, 24, maxD + 26],
+      pos: [maxW + 28, 28, maxD + 30],
       look: [maxW / 2, 4, maxD / 2],
     });
 
@@ -229,7 +255,7 @@ export default function HouseTourModal({ open, onClose }: HouseTourModalProps) {
         <Canvas
           shadows
           dpr={[1, 2]}
-          camera={{ fov: 58, near: 0.1, far: 350, position: [24, 11, 34] }}
+          camera={{ fov: 62, near: 0.1, far: 400, position: [28, 13, 38] }}
         >
           <color attach="background" args={["#231a1f"]} />
           <fog attach="fog" args={["#231a1f", 42, 120]} />

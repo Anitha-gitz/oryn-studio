@@ -44,6 +44,7 @@ export type FurnitureCategory =
   | "bathroom"
   | "dining"
   | "lighting"
+  | "electrical"
   | "decor"
   | "storage"
   | "people"
@@ -120,7 +121,15 @@ export interface FurnitureCatalogItem {
     | "stair-l"
     | "stair-u"
     | "stair-spiral"
-    | "stair-floating";
+    | "stair-floating"
+    | "ceiling-fan"
+    | "ac-split"
+    | "ac-outdoor"
+    | "switchboard"
+    | "socket"
+    | "window-blinds"
+    | "curtains"
+    | "window-screen";
   modelUrl?: string;
 }
 
@@ -138,6 +147,7 @@ export interface FurnitureItem {
   rotation: number; // degrees
   flipX?: boolean;
   flipY?: boolean;
+  placement?: "indoor" | "outdoor";
   color: string;
   materialId: string;
   roughness: number;

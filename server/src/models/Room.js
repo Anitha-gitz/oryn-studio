@@ -32,6 +32,7 @@ const placedFurnitureSchema = new mongoose.Schema(
     rotation: { type: Number, default: 0 },
     flipX: { type: Boolean, default: false },
     flipY: { type: Boolean, default: false },
+    placement: { type: String, enum: ["indoor", "outdoor"], default: "indoor" },
     color: { type: String, default: "#B8A18E" },
     materialId: { type: String, default: "wood-oak" },
     roughness: { type: Number, default: 0.7 },

@@ -12,6 +12,7 @@ const VALID_FURN_CATEGORIES = new Set([
   "bathroom",
   "dining",
   "lighting",
+  "electrical",
   "decor",
   "storage",
   "people",

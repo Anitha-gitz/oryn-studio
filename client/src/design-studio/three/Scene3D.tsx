@@ -246,15 +246,17 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
         const cz = hit.z - directDrag.offsetZ;
         const nextX = Number((cx - room.x - item.width / 2).toFixed(2));
         const nextY = Number((cz - room.y - item.height / 2).toFixed(2));
-        // Vehicles/parking may move freely on the exterior ground plane
-        const clampedX =
-          item.category === "parking"
-            ? nextX
-            : Math.max(0.1, Math.min(room.width - item.width - 0.1, nextX));
-        const clampedY =
-          item.category === "parking"
-            ? nextY
-            : Math.max(0.1, Math.min(room.height - item.height - 0.1, nextY));
+        // Vehicles, outdoor stairs & outdoor condensers may move freely outside
+        const allowOutside =
+          item.category === "parking" ||
+          item.placement === "outdoor" ||
+          item.shape === "ac-outdoor";
+        const clampedX = allowOutside
+          ? nextX
+          : Math.max(0.1, Math.min(room.width - item.width - 0.1, nextX));
+        const clampedY = allowOutside
+          ? nextY
+          : Math.max(0.1, Math.min(room.height - item.height - 0.1, nextY));
         state.updateFurniture(item.id, {
           x: clampedX,
           y: clampedY,

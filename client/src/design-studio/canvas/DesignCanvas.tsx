@@ -253,8 +253,14 @@ const DesignCanvas = ({ stageRef }: DesignCanvasProps) => {
         rotation={item.rotation}
         draggable={canDrag}
         dragBoundFunc={(pos) => {
-          // Allow parking/vehicles to move freely outside the building footprint
-          if (item.category === "parking") return pos;
+          // Allow parking, outdoor stairs & outdoor AC units to move outside room
+          if (
+            item.category === "parking" ||
+            item.placement === "outdoor" ||
+            item.shape === "ac-outdoor"
+          ) {
+            return pos;
+          }
           const minX = roomX + w / 2;
           const maxX = roomX + roomW - w / 2;
           const minY = roomY + h / 2;
