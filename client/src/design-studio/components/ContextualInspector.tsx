@@ -1,0 +1,466 @@
+import { useState } from "react";
+import {
+  X,
+  RotateCw,
+  FlipHorizontal,
+  FlipVertical,
+  Lock,
+  Unlock,
+  Copy,
+  Trash2,
+  ChevronDown,
+  Palette,
+  Ruler,
+  Move,
+} from "lucide-react";
+import { useEditorStore } from "../store/editorStore";
+import CustomColorPicker from "./CustomColorPicker";
+import PropertiesPanel from "./PropertiesPanel";
+
+interface ContextualInspectorProps {
+  open: boolean;
+  position: { x: number; y: number } | null;
+  onClose: () => void;
+}
+
+/**
+ * Canva-style floating contextual inspector popup that opens near the
+ * right-clicked object so the 2D/3D workspace stays completely unobstructed.
+ */
+export default function ContextualInspector({
+  open,
+  position,
+  onClose,
+}: ContextualInspectorProps) {
+  const {
+    rooms,
+    selectedElementId,
+    selectedElementIds,
+    updateFurniture,
+    deleteFurniture,
+    duplicateSelectedFurniture,
+    toggleLockSelected,
+  } = useEditorStore();
+
+  const [openSection, setOpenSection] = useState<string>("rotate");
+
+  if (!open) return null;
+
+  const allFurniture = rooms.flatMap((r) => r.furniture);
+  const selectedItems = allFurniture.filter((f) =>
+    selectedElementIds.includes(f.id)
+  );
+  const singleFurn =
+    selectedItems.length === 1
+      ? selectedItems[0]
+      : allFurniture.find((f) => f.id === selectedElementId) ?? null;
+
+  // Smart positioning so popup never clips outside viewport
+  const left = position
+    ? Math.max(12, Math.min(window.innerWidth - 296, position.x + 12))
+    : window.innerWidth - 304;
+  const top = position
+    ? Math.max(76, Math.min(window.innerHeight - 460, position.y - 20))
+    : 84;
+
+  const isMulti = selectedItems.length > 1;
+
+  const rotateMultiBy = (degDelta: number) => {
+    selectedItems.forEach((item) => {
+      if (item.locked) return;
+      updateFurniture(item.id, {
+        rotation: ((item.rotation + degDelta) % 360 + 360) % 360,
+      });
+    });
+  };
+
+  const nudgeMultiBy = (dx: number, dy: number) => {
+    selectedItems.forEach((item) => {
+      if (item.locked) return;
+      updateFurniture(item.id, {
+        x: Number((item.x + dx).toFixed(2)),
+        y: Number((item.y + dy).toFixed(2)),
+      });
+    });
+  };
+
+  const deleteMulti = () => {
+    selectedItems.forEach((item) => {
+      if (!item.locked) deleteFurniture(item.id);
+    });
+    onClose();
+  };
+
+  return (
+    <div
+      style={{ left, top }}
+      onContextMenu={(e) => e.preventDefault()}
+      className="fixed z-50 flex max-h-[76vh] w-[280px] flex-col overflow-hidden rounded-xl border border-[#f8be38]/35 bg-[#1e1419]/98 text-white shadow-2xl backdrop-blur-md"
+    >
+      {/* Compact Header */}
+      <div className="flex h-9 shrink-0 items-center justify-between border-b border-white/10 px-3">
+        <span className="truncate text-[10px] font-semibold tracking-wider text-[#f8be38] uppercase">
+          {isMulti
+            ? `${selectedItems.length} Objects Selected`
+            : singleFurn
+              ? singleFurn.name
+              : "Inspector"}
+        </span>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close contextual inspector"
+          className="rounded p-1 text-white/55 hover:bg-white/10 hover:text-white"
+        >
+          <X size={13} />
+        </button>
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {isMulti ? (
+          <div className="space-y-3 p-3">
+            {/* Quick Multi-Actions */}
+            <div className="grid grid-cols-3 gap-1.5">
+              <button
+                type="button"
+                onClick={duplicateSelectedFurniture}
+                className="flex flex-col items-center gap-1 rounded border border-white/12 bg-white/[0.04] py-2 text-[9px] hover:border-[#f8be38]"
+              >
+                <Copy size={12} /> Duplicate
+              </button>
+              <button
+                type="button"
+                onClick={toggleLockSelected}
+                className="flex flex-col items-center gap-1 rounded border border-white/12 bg-white/[0.04] py-2 text-[9px] hover:border-[#BFD8EF]"
+              >
+                <Lock size={12} /> Lock/Unlock
+              </button>
+              <button
+                type="button"
+                onClick={deleteMulti}
+                className="flex flex-col items-center gap-1 rounded border border-red-400/25 bg-red-950/30 py-2 text-[9px] text-red-300 hover:bg-red-900/40"
+              >
+                <Trash2 size={12} /> Delete
+              </button>
+            </div>
+
+            {/* Rotate Together */}
+            <div className="space-y-1.5 border-t border-white/10 pt-2.5">
+              <p className="text-[10px] font-semibold text-[#BFD8EF]">
+                Rotate Selected Together
+              </p>
+              <div className="grid grid-cols-3 gap-1.5">
+                {[90, 180, 270].map((deg) => (
+                  <button
+                    key={deg}
+                    type="button"
+                    onClick={() => rotateMultiBy(deg)}
+                    className="rounded border border-white/15 bg-white/[0.04] py-1 text-[10px] hover:border-[#f8be38]"
+                  >
+                    +{deg}°
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Move Together */}
+            <div className="space-y-1.5 border-t border-white/10 pt-2.5">
+              <p className="text-[10px] font-semibold text-[#BFD8EF]">
+                Move Selected Together
+              </p>
+              <div className="grid grid-cols-3 gap-1">
+                <span />
+                <button
+                  type="button"
+                  onClick={() => nudgeMultiBy(0, -1)}
+                  className="rounded border border-white/15 py-1 text-[10px] hover:border-[#f8be38]"
+                >
+                  ↑
+                </button>
+                <span />
+                <button
+                  type="button"
+                  onClick={() => nudgeMultiBy(-1, 0)}
+                  className="rounded border border-white/15 py-1 text-[10px] hover:border-[#f8be38]"
+                >
+                  ←
+                </button>
+                <button
+                  type="button"
+                  onClick={() => nudgeMultiBy(0, 1)}
+                  className="rounded border border-white/15 py-1 text-[10px] hover:border-[#f8be38]"
+                >
+                  ↓
+                </button>
+                <button
+                  type="button"
+                  onClick={() => nudgeMultiBy(1, 0)}
+                  className="rounded border border-white/15 py-1 text-[10px] hover:border-[#f8be38]"
+                >
+                  →
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : singleFurn ? (
+          <div className="divide-y divide-white/10">
+            {/* Quick Action Strip */}
+            <div className="grid grid-cols-4 gap-1 p-2.5">
+              <button
+                type="button"
+                onClick={duplicateSelectedFurniture}
+                title="Duplicate"
+                className="flex flex-col items-center gap-0.5 rounded py-1.5 text-[9px] text-white/80 hover:bg-white/10 hover:text-[#f8be38]"
+              >
+                <Copy size={13} /> Copy
+              </button>
+              <button
+                type="button"
+                onClick={toggleLockSelected}
+                title="Lock / Unlock"
+                className="flex flex-col items-center gap-0.5 rounded py-1.5 text-[9px] text-white/80 hover:bg-white/10 hover:text-[#BFD8EF]"
+              >
+                {singleFurn.locked ? <Lock size={13} /> : <Unlock size={13} />}
+                {singleFurn.locked ? "Locked" : "Lock"}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  updateFurniture(singleFurn.id, { flipX: !singleFurn.flipX })
+                }
+                title="Flip Horizontal"
+                className={`flex flex-col items-center gap-0.5 rounded py-1.5 text-[9px] hover:bg-white/10 ${
+                  singleFurn.flipX ? "text-[#f8be38]" : "text-white/80"
+                }`}
+              >
+                <FlipHorizontal size={13} /> Flip H
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!singleFurn.locked) {
+                    deleteFurniture(singleFurn.id);
+                    onClose();
+                  }
+                }}
+                title="Delete"
+                className="flex flex-col items-center gap-0.5 rounded py-1.5 text-[9px] text-red-300 hover:bg-red-500/15"
+              >
+                <Trash2 size={13} /> Delete
+              </button>
+            </div>
+
+            {/* Rotate & Flip Accordion */}
+            <div>
+              <button
+                type="button"
+                onClick={() =>
+                  setOpenSection(openSection === "rotate" ? "" : "rotate")
+                }
+                className="flex w-full items-center justify-between px-3 py-2 text-[10px] font-semibold text-[#BFD8EF]"
+              >
+                <span className="flex items-center gap-1.5">
+                  <RotateCw size={12} /> Rotate & Flip
+                </span>
+                <ChevronDown
+                  size={12}
+                  className={openSection === "rotate" ? "rotate-180" : ""}
+                />
+              </button>
+              {openSection === "rotate" && (
+                <div className="space-y-2 px-3 pb-3">
+                  <div className="grid grid-cols-4 gap-1">
+                    {[90, 180, 270, 0].map((deg) => (
+                      <button
+                        key={deg}
+                        type="button"
+                        disabled={singleFurn.locked}
+                        onClick={() =>
+                          updateFurniture(singleFurn.id, { rotation: deg })
+                        }
+                        className={`rounded border py-1 text-[10px] ${
+                          singleFurn.rotation === deg
+                            ? "border-[#f8be38] bg-[#f8be38]/15 text-[#f8be38]"
+                            : "border-white/12 text-white/75 hover:border-white/40"
+                        }`}
+                      >
+                        {deg}°
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="range"
+                      min="0"
+                      max="360"
+                      step="5"
+                      disabled={singleFurn.locked}
+                      value={singleFurn.rotation}
+                      onChange={(e) =>
+                        updateFurniture(singleFurn.id, {
+                          rotation: Number(e.target.value),
+                        })
+                      }
+                      className="flex-1 accent-[#f8be38]"
+                    />
+                    <span className="w-8 text-right font-mono text-[10px] text-[#f8be38]">
+                      {singleFurn.rotation}°
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      disabled={singleFurn.locked}
+                      onClick={() =>
+                        updateFurniture(singleFurn.id, { flipX: !singleFurn.flipX })
+                      }
+                      className="flex items-center justify-center gap-1 rounded border border-white/15 py-1 text-[10px] hover:border-[#f8be38]"
+                    >
+                      <FlipHorizontal size={11} /> Horizontal
+                    </button>
+                    <button
+                      type="button"
+                      disabled={singleFurn.locked}
+                      onClick={() =>
+                        updateFurniture(singleFurn.id, { flipY: !singleFurn.flipY })
+                      }
+                      className="flex items-center justify-center gap-1 rounded border border-white/15 py-1 text-[10px] hover:border-[#f8be38]"
+                    >
+                      <FlipVertical size={11} /> Vertical
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Color & Material Accordion */}
+            <div>
+              <button
+                type="button"
+                onClick={() =>
+                  setOpenSection(openSection === "color" ? "" : "color")
+                }
+                className="flex w-full items-center justify-between px-3 py-2 text-[10px] font-semibold text-[#BFD8EF]"
+              >
+                <span className="flex items-center gap-1.5">
+                  <Palette size={12} /> Color & Finish
+                </span>
+                <ChevronDown
+                  size={12}
+                  className={openSection === "color" ? "rotate-180" : ""}
+                />
+              </button>
+              {openSection === "color" && (
+                <div className="px-3 pb-3">
+                  <CustomColorPicker
+                    color={singleFurn.color}
+                    onChange={(hex) =>
+                      updateFurniture(singleFurn.id, { color: hex })
+                    }
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Dimensions Accordion */}
+            <div>
+              <button
+                type="button"
+                onClick={() =>
+                  setOpenSection(openSection === "dims" ? "" : "dims")
+                }
+                className="flex w-full items-center justify-between px-3 py-2 text-[10px] font-semibold text-[#BFD8EF]"
+              >
+                <span className="flex items-center gap-1.5">
+                  <Ruler size={12} /> Dimensions (ft)
+                </span>
+                <ChevronDown
+                  size={12}
+                  className={openSection === "dims" ? "rotate-180" : ""}
+                />
+              </button>
+              {openSection === "dims" && (
+                <div className="grid grid-cols-3 gap-1.5 px-3 pb-3">
+                  {(
+                    [
+                      { k: "width", lbl: "W", v: singleFurn.width },
+                      { k: "height", lbl: "D", v: singleFurn.height },
+                      { k: "elevationHeight", lbl: "H", v: singleFurn.elevationHeight },
+                    ] as const
+                  ).map((f) => (
+                    <div key={f.k}>
+                      <label className="text-[9px] text-white/50">{f.lbl}</label>
+                      <input
+                        type="number"
+                        step="0.2"
+                        min="0.2"
+                        disabled={singleFurn.locked}
+                        value={f.v}
+                        onChange={(e) =>
+                          updateFurniture(singleFurn.id, {
+                            [f.k]: Math.max(0.2, Number(e.target.value) || 0.2),
+                          })
+                        }
+                        className="w-full rounded border border-white/15 bg-[#160e12] px-1.5 py-1 text-[10px] text-white outline-none"
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Position Accordion */}
+            <div>
+              <button
+                type="button"
+                onClick={() =>
+                  setOpenSection(openSection === "pos" ? "" : "pos")
+                }
+                className="flex w-full items-center justify-between px-3 py-2 text-[10px] font-semibold text-[#BFD8EF]"
+              >
+                <span className="flex items-center gap-1.5">
+                  <Move size={12} /> Position (X, Y, Z)
+                </span>
+                <ChevronDown
+                  size={12}
+                  className={openSection === "pos" ? "rotate-180" : ""}
+                />
+              </button>
+              {openSection === "pos" && (
+                <div className="grid grid-cols-3 gap-1.5 px-3 pb-3">
+                  {(
+                    [
+                      { k: "x", lbl: "X", v: singleFurn.x },
+                      { k: "y", lbl: "Y", v: singleFurn.y },
+                      { k: "z", lbl: "Z", v: singleFurn.z },
+                    ] as const
+                  ).map((f) => (
+                    <div key={f.k}>
+                      <label className="text-[9px] text-white/50">{f.lbl}</label>
+                      <input
+                        type="number"
+                        step="0.25"
+                        disabled={singleFurn.locked}
+                        value={f.v}
+                        onChange={(e) =>
+                          updateFurniture(singleFurn.id, {
+                            [f.k]: Number(e.target.value) || 0,
+                          })
+                        }
+                        className="w-full rounded border border-white/15 bg-[#160e12] px-1.5 py-1 text-[10px] text-white outline-none"
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="p-1">
+            <PropertiesPanel />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

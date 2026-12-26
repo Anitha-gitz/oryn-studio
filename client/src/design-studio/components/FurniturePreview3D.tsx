@@ -139,6 +139,57 @@ export function FurniturePreview3D({ item }: { item: FurnitureCatalogItem }) {
           <polygon points="22,30 46,23 59,28 35,35" fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth="0.7" />
         </g>
       )}
+
+      {(item.shape === "person-standing" || item.shape === "person-walking" || item.shape === "person-seated") && (
+        <g>
+          <circle cx="40" cy="14" r="5" fill="#d8a888" />
+          <rect x="34" y="20" width="12" height="16" rx="4" fill={c} />
+          <line x1="37" y1="36" x2={item.shape === "person-walking" ? "33" : "37"} y2="48" stroke="#2f3238" strokeWidth="3.2" strokeLinecap="round" />
+          <line x1="43" y1="36" x2={item.shape === "person-walking" ? "47" : "43"} y2="48" stroke="#2f3238" strokeWidth="3.2" strokeLinecap="round" />
+        </g>
+      )}
+
+      {(item.shape === "car-sedan" || item.shape === "car-suv" || item.shape === "motorcycle") && (
+        <g>
+          <rect x="18" y="26" width="44" height="14" rx="4" fill={c} stroke="rgba(255,255,255,0.25)" strokeWidth="0.8" />
+          {item.shape !== "motorcycle" && (
+            <polygon points="26,26 33,16 50,16 56,26" fill={c} stroke="#BFD8EF" strokeOpacity="0.55" strokeWidth="0.8" />
+          )}
+          <circle cx="28" cy="41" r="5" fill="#18181b" stroke="#9aa0a6" strokeWidth="1" />
+          <circle cx="52" cy="41" r="5" fill="#18181b" stroke="#9aa0a6" strokeWidth="1" />
+        </g>
+      )}
+
+      {item.shape === "parking-bay" && (
+        <g>
+          <polygon points="16,32 50,20 66,28 32,40" fill={c} stroke="#f8be38" strokeWidth="1.5" />
+          <text x="40" y="33" textAnchor="middle" fill="#f8be38" fontSize="9" fontWeight="bold">P</text>
+        </g>
+      )}
+
+      {(item.shape === "stair-straight" || item.shape === "stair-l" || item.shape === "stair-u" || item.shape === "stair-spiral" || item.shape === "stair-floating") && (
+        <g>
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <rect
+              key={i}
+              x={18 + i * 7}
+              y={40 - i * 5}
+              width="12"
+              height="4"
+              fill={c}
+              stroke="rgba(255,255,255,0.2)"
+              strokeWidth="0.5"
+            />
+          ))}
+        </g>
+      )}
+
+      {(item.shape === "sink" || item.shape === "hob" || item.shape === "chimney" || item.shape === "oven" || item.shape === "shower" || item.shape === "mirror" || item.shape === "faucet" || item.shape === "pendant-light" || item.shape === "ceiling-light" || item.shape === "spotlight" || item.shape === "wall-light" || item.shape === "led-strip") && (
+        <g>
+          <rect x="24" y="16" width="32" height="24" rx="4" fill={c} stroke="rgba(255,255,255,0.25)" strokeWidth="0.8" />
+          <line x1="28" y1="22" x2="52" y2="22" stroke="#f8be38" strokeOpacity="0.65" strokeWidth="1.2" />
+        </g>
+      )}
     </svg>
   );
 }

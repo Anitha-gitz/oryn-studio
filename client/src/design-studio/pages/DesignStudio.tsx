@@ -29,9 +29,12 @@ import {
   Crosshair,
   Sun,
   Moon,
+  Play,
 } from "lucide-react";
 import HelpGuideModal from "../components/HelpGuideModal";
 import RotateDeviceModal from "../components/RotateDeviceModal";
+import ContextualInspector from "../components/ContextualInspector";
+import HouseTourModal from "../components/HouseTourModal";
 import { useEditorStore } from "../store/editorStore";
 import DesignCanvas from "../canvas/DesignCanvas";
 import Scene3D from "../three/Scene3D";
@@ -57,9 +60,13 @@ const DesignStudio = () => {
     toggleTheme,
     activeTool,
     zoom,
+    floors,
     rooms,
+    balconies,
     customWalls,
     annotations,
+    mergedWallPairs,
+    separateWallPairs,
     settings,
     past,
     future,
@@ -91,6 +98,11 @@ const DesignStudio = () => {
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(projectName);
   const [showExport, setShowExport] = useState(false);
+  const [showTour, setShowTour] = useState(false);
+  const [ctxInspector, setCtxInspector] = useState<{
+    open: boolean;
+    pos: { x: number; y: number } | null;
+  }>({ open: false, pos: null });
   const [showAuth, setShowAuth] = useState(false);
   const [mobileLeftOpen, setMobileLeftOpen] = useState(false);
   const [mobileRightOpen, setMobileRightOpen] = useState(false);
@@ -354,9 +366,13 @@ const DesignStudio = () => {
     try {
       const payload = {
         name: projectName,
+        floors,
         rooms,
+        balconies,
         customWalls,
         annotations,
+        mergedWallPairs,
+        separateWallPairs,
         settings,
       };
       const res = projectId
@@ -514,6 +530,16 @@ const DesignStudio = () => {
             className="hidden h-[26px] items-center gap-1 rounded-md border border-white/15 px-2.5 text-[10px] font-medium leading-none text-white/80 transition hover:border-[#BFD8EF] hover:text-white md:inline-flex"
           >
             <Share2 size={12} /> Share
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowTour(true)}
+            title="Start First-Person House Tour Preview"
+            className="inline-flex h-[26px] items-center gap-1 rounded-md border border-[#f8be38]/45 bg-[#860239]/55 px-2.5 text-[10px] font-semibold leading-none text-[#F8F7F5] transition hover:bg-[#ad084d]"
+          >
+            <Play size={11} />
+            <span className="hidden sm:inline">Preview</span>
           </button>
 
           <button
@@ -791,6 +817,10 @@ const DesignStudio = () => {
         )}
 
         <section
+          onContextMenu={(e) => {
+            e.preventDefault();
+            setCtxInspector({ open: true, pos: { x: e.clientX, y: e.clientY } });
+          }}
           className={`relative grid min-h-0 min-w-0 flex-1 overflow-hidden bg-[#2a2126] ${
             viewMode === "split" ? "grid-cols-1 md:grid-cols-2" : "grid-cols-1"
           }`}
@@ -805,47 +835,30 @@ const DesignStudio = () => {
               <Scene3D canvasRef={glCanvasRef} />
             </div>
           )}
+
+          {/* Subtle floating Inspector toggle when closed */}
+          {!ctxInspector.open && selectedElementId && (
+            <button
+              type="button"
+              onClick={() => setCtxInspector({ open: true, pos: null })}
+              title="Open Contextual Inspector (or right-click any object)"
+              className="absolute right-3 bottom-14 z-20 inline-flex items-center gap-1.5 rounded-full border border-[#f8be38]/40 bg-[#1e1419]/90 px-3 py-1.5 text-[10px] font-medium text-[#f8be38] shadow-xl backdrop-blur-md hover:bg-[#2b1d24]"
+            >
+              Inspect
+            </button>
+          )}
         </section>
-
-        {/* Right Resize Handle */}
-        {rightOpen && (
-          <div
-            onMouseDown={() => {
-              resizingSide.current = "right";
-            }}
-            className="hidden w-1 shrink-0 cursor-col-resize bg-transparent transition hover:bg-[#f8be38]/60 lg:block"
-          />
-        )}
-
-        {/* Right Properties Panel */}
-        {rightOpen ? (
-          <aside
-            className="relative hidden min-h-0 shrink-0 overflow-hidden border-l border-white/10 lg:flex lg:flex-col"
-            style={{ width: rightW }}
-          >
-            <PropertiesPanel />
-            <button
-              type="button"
-              onClick={() => setRightOpen(false)}
-              title="Collapse properties panel"
-              className="absolute top-2.5 right-2 z-10 rounded bg-[#180f14]/80 p-1 text-white/45 hover:text-[#f8be38]"
-            >
-              <PanelRightClose size={13} />
-            </button>
-          </aside>
-        ) : (
-          <div className="hidden shrink-0 flex-col items-center border-l border-white/10 bg-[#1c1217] py-2 lg:flex">
-            <button
-              type="button"
-              onClick={() => setRightOpen(true)}
-              title="Expand properties panel"
-              className="rounded p-1.5 text-white/60 hover:bg-white/10 hover:text-[#f8be38]"
-            >
-              <PanelRightOpen size={15} />
-            </button>
-          </div>
-        )}
       </main>
+
+      {/* Canva-Style Floating Contextual Inspector */}
+      <ContextualInspector
+        open={ctxInspector.open}
+        position={ctxInspector.pos}
+        onClose={() => setCtxInspector({ open: false, pos: null })}
+      />
+
+      {/* Real-Project House Tour Preview */}
+      <HouseTourModal open={showTour} onClose={() => setShowTour(false)} />
 
       {/* Mobile & Tablet Slide-Over Drawers */}
       {(mobileLeftOpen || mobileRightOpen) && (

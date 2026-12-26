@@ -38,10 +38,13 @@ const MyProjects = () => {
     loadProjectData({
       id: proj._id,
       projectName: proj.name,
+      floors: proj.floors,
       rooms: proj.rooms,
+      balconies: proj.balconies,
       customWalls: proj.customWalls,
       annotations: proj.annotations,
       settings: proj.settings as never,
+      ...( { mergedWallPairs: proj.mergedWallPairs ?? [], separateWallPairs: proj.separateWallPairs ?? [] } as object ),
     });
     navigate("/design-studio");
   };

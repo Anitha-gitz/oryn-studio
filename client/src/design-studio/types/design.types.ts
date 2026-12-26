@@ -45,7 +45,10 @@ export type FurnitureCategory =
   | "dining"
   | "lighting"
   | "decor"
-  | "storage";
+  | "storage"
+  | "people"
+  | "parking"
+  | "staircase";
 
 export type MaterialCategory =
   | "wood"
@@ -82,17 +85,41 @@ export interface FurnitureCatalogItem {
     | "cabinet"
     | "tv-unit"
     | "kitchen-counter"
+    | "sink"
+    | "hob"
+    | "chimney"
+    | "oven"
     | "fridge"
     | "bathtub"
+    | "shower"
     | "vanity"
+    | "mirror"
     | "toilet"
+    | "faucet"
     | "lamp-floor"
     | "lamp-table"
     | "chandelier"
+    | "pendant-light"
+    | "ceiling-light"
+    | "spotlight"
+    | "wall-light"
+    | "led-strip"
     | "plant"
     | "rug"
     | "artwork"
-    | "bookshelf";
+    | "bookshelf"
+    | "person-standing"
+    | "person-walking"
+    | "person-seated"
+    | "car-sedan"
+    | "car-suv"
+    | "motorcycle"
+    | "parking-bay"
+    | "stair-straight"
+    | "stair-l"
+    | "stair-u"
+    | "stair-spiral"
+    | "stair-floating";
   modelUrl?: string;
 }
 
@@ -108,6 +135,8 @@ export interface FurnitureItem {
   height: number; // ft (2D footprint depth — kept named height for backward compat)
   elevationHeight: number; // ft (3D vertical height)
   rotation: number; // degrees
+  flipX?: boolean;
+  flipY?: boolean;
   color: string;
   materialId: string;
   roughness: number;
@@ -274,9 +303,13 @@ export interface SavedProjectSummary {
   _id: string;
   name: string;
   description?: string;
+  floors?: BuildingFloor[];
   rooms: Room[];
+  balconies?: Balcony[];
   customWalls: CustomWall[];
   annotations: MeasurementAnnotation[];
+  mergedWallPairs?: string[];
+  separateWallPairs?: string[];
   settings: Partial<ProjectSettings>;
   isShared?: boolean;
   shareToken?: string;

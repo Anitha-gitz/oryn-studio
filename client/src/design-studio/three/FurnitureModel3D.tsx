@@ -359,8 +359,518 @@ export function FurnitureModel3D({
                 roughness={0.2}
               />
             </mesh>
+            <pointLight position={[0, -0.4, 0]} intensity={16} distance={22} decay={2} color="#ffe7c2" />
           </group>
         );
+
+      case "pendant-light":
+        return (
+          <group>
+            <mesh position={[0, h * 0.72, 0]}>
+              <cylinderGeometry args={[0.03, 0.03, h * 0.55, 8]} />
+              <meshStandardMaterial color="#3c3430" metalness={0.8} roughness={0.3} />
+            </mesh>
+            <mesh position={[0, h * 0.35, 0]} castShadow>
+              <coneGeometry args={[w * 0.45, h * 0.45, 20, 1, true]} />
+              <meshStandardMaterial
+                color={item.color}
+                emissive="#ffcf70"
+                emissiveIntensity={0.55}
+                metalness={0.75}
+                roughness={0.25}
+                side={2}
+              />
+            </mesh>
+            <pointLight position={[0, h * 0.2, 0]} intensity={10} distance={14} decay={2} color="#ffe4b5" />
+          </group>
+        );
+
+      case "ceiling-light":
+      case "spotlight":
+        return (
+          <group>
+            <mesh position={[0, h * 0.5, 0]}>
+              <cylinderGeometry args={[w * 0.45, w * 0.48, h, 24]} />
+              <meshStandardMaterial
+                color="#fff6df"
+                emissive="#ffe29c"
+                emissiveIntensity={1.1}
+                roughness={0.2}
+              />
+            </mesh>
+            <pointLight
+              position={[0, -0.4, 0]}
+              intensity={item.shape === "spotlight" ? 12 : 18}
+              distance={item.shape === "spotlight" ? 14 : 24}
+              decay={2}
+              color="#fff0cc"
+            />
+          </group>
+        );
+
+      case "wall-light":
+        return (
+          <group>
+            <mesh position={[0, h * 0.5, -d * 0.25]}>
+              <boxGeometry args={[w * 0.7, h * 0.85, 0.14]} />
+              <meshStandardMaterial color="#f8be38" metalness={0.85} roughness={0.25} />
+            </mesh>
+            <mesh position={[0, h * 0.5, 0.06]}>
+              <cylinderGeometry args={[w * 0.26, w * 0.26, h * 0.65, 16]} />
+              <meshStandardMaterial color="#fff3d4" emissive="#ffd166" emissiveIntensity={0.95} />
+            </mesh>
+            <pointLight position={[0, h * 0.5, 0.5]} intensity={8} distance={12} decay={2} color="#ffdfa0" />
+          </group>
+        );
+
+      case "led-strip":
+        return (
+          <group>
+            <mesh position={[0, h * 0.5, 0]}>
+              <boxGeometry args={[w, h, d]} />
+              <meshStandardMaterial
+                color="#fff6db"
+                emissive="#ffd682"
+                emissiveIntensity={1.4}
+              />
+            </mesh>
+            <pointLight position={[0, 0.2, 0.2]} intensity={8} distance={12} decay={2} color="#ffe7b5" />
+          </group>
+        );
+
+      case "kitchen-counter":
+        return (
+          <group>
+            <mesh position={[0, h * 0.46, 0]} castShadow receiveShadow>
+              <boxGeometry args={[w, h * 0.92, d]} />
+              <meshStandardMaterial {...matProps} />
+            </mesh>
+            <mesh position={[0, h * 0.96, 0]} castShadow receiveShadow>
+              <boxGeometry args={[w + 0.12, h * 0.08, d + 0.12]} />
+              <meshStandardMaterial color="#F0EDE8" roughness={0.22} metalness={0.08} />
+            </mesh>
+          </group>
+        );
+
+      case "sink":
+        return (
+          <group>
+            <mesh position={[0, h * 0.46, 0]} castShadow receiveShadow>
+              <boxGeometry args={[w, h * 0.92, d]} />
+              <meshStandardMaterial color="#E6E2DC" roughness={0.45} />
+            </mesh>
+            <mesh position={[0, h * 0.94, 0]}>
+              <boxGeometry args={[w * 0.72, 0.16, d * 0.65]} />
+              <meshStandardMaterial color="#9BA3AB" metalness={0.85} roughness={0.22} />
+            </mesh>
+            {/* Faucet neck */}
+            <mesh position={[0, h + 0.35, -d * 0.28]}>
+              <cylinderGeometry args={[0.05, 0.06, 0.7, 10]} />
+              <meshStandardMaterial color="#d4a238" metalness={0.9} roughness={0.2} />
+            </mesh>
+          </group>
+        );
+
+      case "hob":
+        return (
+          <group>
+            <mesh position={[0, h * 0.5, 0]} castShadow>
+              <boxGeometry args={[w, h, d]} />
+              <meshStandardMaterial color="#18181b" roughness={0.18} metalness={0.5} />
+            </mesh>
+            {[
+              [-w * 0.24, -d * 0.22],
+              [w * 0.24, -d * 0.22],
+              [-w * 0.24, d * 0.22],
+              [w * 0.24, d * 0.22],
+            ].map(([bx, bz], i) => (
+              <mesh key={i} position={[bx, h + 0.02, bz]}>
+                <cylinderGeometry args={[0.24, 0.26, 0.05, 16]} />
+                <meshStandardMaterial color="#3c3a3e" metalness={0.8} roughness={0.35} />
+              </mesh>
+            ))}
+          </group>
+        );
+
+      case "chimney":
+        return (
+          <group>
+            <mesh position={[0, h * 0.12, 0]} castShadow>
+              <boxGeometry args={[w, h * 0.24, d]} />
+              <meshStandardMaterial color="#3D3A3E" metalness={0.8} roughness={0.3} />
+            </mesh>
+            <mesh position={[0, h * 0.62, 0]} castShadow>
+              <boxGeometry args={[w * 0.38, h * 0.76, d * 0.42]} />
+              <meshStandardMaterial color="#8A9096" metalness={0.82} roughness={0.28} />
+            </mesh>
+          </group>
+        );
+
+      case "oven":
+        return (
+          <group>
+            <mesh position={[0, h * 0.5, 0]} castShadow receiveShadow>
+              <boxGeometry args={[w, h, d]} />
+              <meshStandardMaterial color="#2b292d" metalness={0.7} roughness={0.32} />
+            </mesh>
+            <mesh position={[0, h * 0.46, d * 0.51]}>
+              <boxGeometry args={[w * 0.82, h * 0.56, 0.06]} />
+              <meshStandardMaterial color="#121215" roughness={0.12} metalness={0.5} />
+            </mesh>
+            <mesh position={[0, h * 0.8, d * 0.54]}>
+              <boxGeometry args={[w * 0.65, 0.08, 0.08]} />
+              <meshStandardMaterial color="#cfd4d9" metalness={0.9} roughness={0.2} />
+            </mesh>
+          </group>
+        );
+
+      case "shower":
+        return (
+          <group>
+            <mesh position={[0, 0.08, 0]} receiveShadow>
+              <boxGeometry args={[w, 0.16, d]} />
+              <meshStandardMaterial color="#E8E4DF" roughness={0.35} />
+            </mesh>
+            <mesh position={[-w / 2 + 0.04, h * 0.5, 0]}>
+              <boxGeometry args={[0.08, h, d]} />
+              <meshPhysicalMaterial color="#BFD8EF" transparent opacity={0.28} roughness={0.08} />
+            </mesh>
+            <mesh position={[0, h * 0.5, d / 2 - 0.04]}>
+              <boxGeometry args={[w, h, 0.08]} />
+              <meshPhysicalMaterial color="#BFD8EF" transparent opacity={0.28} roughness={0.08} />
+            </mesh>
+            <mesh position={[0, h - 0.4, -d * 0.35]}>
+              <cylinderGeometry args={[0.25, 0.3, 0.08, 16]} />
+              <meshStandardMaterial color="#bfc6cc" metalness={0.9} roughness={0.2} />
+            </mesh>
+          </group>
+        );
+
+      case "mirror":
+        return (
+          <mesh position={[0, h * 0.5, 0]} castShadow>
+            <boxGeometry args={[w, h, Math.max(0.08, d)]} />
+            <meshStandardMaterial
+              color="#DCEBFA"
+              emissive="#bfd8ef"
+              emissiveIntensity={0.22}
+              metalness={0.88}
+              roughness={0.08}
+            />
+          </mesh>
+        );
+
+      case "faucet":
+        return (
+          <group>
+            <mesh position={[0, h * 0.45, 0]}>
+              <cylinderGeometry args={[0.08, 0.12, h * 0.9, 12]} />
+              <meshStandardMaterial {...matProps} metalness={0.92} roughness={0.2} />
+            </mesh>
+            <mesh position={[0, h * 0.85, 0.18]} rotation={[Math.PI / 2, 0, 0]}>
+              <cylinderGeometry args={[0.06, 0.06, 0.36, 10]} />
+              <meshStandardMaterial {...matProps} metalness={0.92} roughness={0.2} />
+            </mesh>
+          </group>
+        );
+
+      case "person-standing":
+      case "person-walking":
+        return (
+          <group>
+            {/* Head */}
+            <mesh position={[0, h * 0.9, 0]} castShadow>
+              <sphereGeometry args={[h * 0.075, 16, 16]} />
+              <meshStandardMaterial color="#d8a888" roughness={0.75} />
+            </mesh>
+            {/* Torso */}
+            <mesh position={[0, h * 0.65, 0]} castShadow>
+              <capsuleGeometry args={[w * 0.2, h * 0.28, 6, 12]} />
+              <meshStandardMaterial {...matProps} />
+            </mesh>
+            {/* Arms */}
+            <mesh
+              position={[-w * 0.28, h * 0.62, item.shape === "person-walking" ? 0.15 : 0]}
+              rotation={[item.shape === "person-walking" ? 0.35 : 0, 0, 0.12]}
+              castShadow
+            >
+              <capsuleGeometry args={[0.1, h * 0.24, 4, 8]} />
+              <meshStandardMaterial {...matProps} />
+            </mesh>
+            <mesh
+              position={[w * 0.28, h * 0.62, item.shape === "person-walking" ? -0.15 : 0]}
+              rotation={[item.shape === "person-walking" ? -0.35 : 0, 0, -0.12]}
+              castShadow
+            >
+              <capsuleGeometry args={[0.1, h * 0.24, 4, 8]} />
+              <meshStandardMaterial {...matProps} />
+            </mesh>
+            {/* Legs */}
+            <mesh
+              position={[-w * 0.12, h * 0.24, item.shape === "person-walking" ? -0.2 : 0]}
+              rotation={[item.shape === "person-walking" ? -0.28 : 0, 0, 0]}
+              castShadow
+            >
+              <capsuleGeometry args={[0.12, h * 0.32, 4, 8]} />
+              <meshStandardMaterial color="#2f3238" roughness={0.85} />
+            </mesh>
+            <mesh
+              position={[w * 0.12, h * 0.24, item.shape === "person-walking" ? 0.2 : 0]}
+              rotation={[item.shape === "person-walking" ? 0.28 : 0, 0, 0]}
+              castShadow
+            >
+              <capsuleGeometry args={[0.12, h * 0.32, 4, 8]} />
+              <meshStandardMaterial color="#2f3238" roughness={0.85} />
+            </mesh>
+          </group>
+        );
+
+      case "person-seated":
+        return (
+          <group>
+            <mesh position={[0, h * 0.84, -0.2]} castShadow>
+              <sphereGeometry args={[h * 0.1, 14, 14]} />
+              <meshStandardMaterial color="#d8a888" roughness={0.75} />
+            </mesh>
+            <mesh position={[0, h * 0.56, -0.2]} castShadow>
+              <capsuleGeometry args={[w * 0.2, h * 0.26, 6, 10]} />
+              <meshStandardMaterial {...matProps} />
+            </mesh>
+            <mesh position={[0, h * 0.35, 0.25]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+              <boxGeometry args={[w * 0.5, 0.75, 0.32]} />
+              <meshStandardMaterial color="#2f3238" roughness={0.85} />
+            </mesh>
+            <mesh position={[-w * 0.15, h * 0.18, 0.58]} castShadow>
+              <cylinderGeometry args={[0.12, 0.1, h * 0.36, 8]} />
+              <meshStandardMaterial color="#2f3238" roughness={0.85} />
+            </mesh>
+            <mesh position={[w * 0.15, h * 0.18, 0.58]} castShadow>
+              <cylinderGeometry args={[0.12, 0.1, h * 0.36, 8]} />
+              <meshStandardMaterial color="#2f3238" roughness={0.85} />
+            </mesh>
+          </group>
+        );
+
+      case "car-sedan":
+      case "car-suv": {
+        const isSuv = item.shape === "car-suv";
+        return (
+          <group>
+            {/* Lower Body */}
+            <mesh position={[0, h * 0.32, 0]} castShadow receiveShadow>
+              <boxGeometry args={[w, h * 0.42, d]} />
+              <meshStandardMaterial {...matProps} roughness={0.22} metalness={0.75} />
+            </mesh>
+            {/* Cabin */}
+            <mesh position={[0, h * 0.68, isSuv ? -d * 0.04 : -d * 0.02]} castShadow>
+              <boxGeometry args={[w * 0.88, isSuv ? h * 0.44 : h * 0.36, isSuv ? d * 0.66 : d * 0.5]} />
+              <meshStandardMaterial {...matProps} roughness={0.22} metalness={0.75} />
+            </mesh>
+            {/* Glass Windshield / Cabin Band */}
+            <mesh position={[0, h * 0.69, isSuv ? -d * 0.04 : -d * 0.02]}>
+              <boxGeometry args={[w * 0.9, isSuv ? h * 0.28 : h * 0.24, isSuv ? d * 0.6 : d * 0.44]} />
+              <meshPhysicalMaterial color="#1f2c38" roughness={0.08} metalness={0.4} transparent opacity={0.82} />
+            </mesh>
+            {/* Headlights */}
+            {[-w * 0.32, w * 0.32].map((hx, i) => (
+              <mesh key={i} position={[hx, h * 0.34, d / 2 + 0.03]}>
+                <boxGeometry args={[w * 0.2, 0.24, 0.08]} />
+                <meshStandardMaterial color="#fff8e0" emissive="#ffe9a6" emissiveIntensity={0.8} />
+              </mesh>
+            ))}
+            {/* Wheels */}
+            {[
+              [-w * 0.48, -d * 0.32],
+              [w * 0.48, -d * 0.32],
+              [-w * 0.48, d * 0.32],
+              [w * 0.48, d * 0.32],
+            ].map(([wx, wz], i) => (
+              <mesh key={i} position={[wx, h * 0.16, wz]} rotation={[0, 0, Math.PI / 2]} castShadow>
+                <cylinderGeometry args={[h * 0.16, h * 0.16, 0.5, 16]} />
+                <meshStandardMaterial color="#1b1b1e" roughness={0.9} />
+              </mesh>
+            ))}
+          </group>
+        );
+      }
+
+      case "motorcycle":
+        return (
+          <group>
+            <mesh position={[0, h * 0.5, 0]} castShadow>
+              <boxGeometry args={[w * 0.34, h * 0.36, d * 0.62]} />
+              <meshStandardMaterial {...matProps} roughness={0.25} metalness={0.82} />
+            </mesh>
+            <mesh position={[0, h * 0.72, d * 0.24]}>
+              <boxGeometry args={[w * 0.78, 0.14, 0.14]} />
+              <meshStandardMaterial color="#333338" metalness={0.85} roughness={0.25} />
+            </mesh>
+            {[-d * 0.34, d * 0.34].map((wz, i) => (
+              <mesh key={i} position={[0, h * 0.24, wz]} rotation={[0, 0, Math.PI / 2]} castShadow>
+                <cylinderGeometry args={[h * 0.24, h * 0.24, 0.34, 16]} />
+                <meshStandardMaterial color="#18181b" roughness={0.9} />
+              </mesh>
+            ))}
+          </group>
+        );
+
+      case "parking-bay":
+        return (
+          <group>
+            <mesh position={[0, 0.04, 0]} receiveShadow>
+              <boxGeometry args={[w, 0.08, d]} />
+              <meshStandardMaterial color={item.color} roughness={0.88} />
+            </mesh>
+            <mesh position={[-w / 2 + 0.18, 0.09, 0]}>
+              <boxGeometry args={[0.22, 0.02, d * 0.92]} />
+              <meshStandardMaterial color="#f8be38" roughness={0.6} />
+            </mesh>
+            <mesh position={[w / 2 - 0.18, 0.09, 0]}>
+              <boxGeometry args={[0.22, 0.02, d * 0.92]} />
+              <meshStandardMaterial color="#f8be38" roughness={0.6} />
+            </mesh>
+          </group>
+        );
+
+      case "stair-straight":
+      case "stair-floating": {
+        const steps = 12;
+        const rise = h / steps;
+        const tread = d / steps;
+        return (
+          <group>
+            {Array.from({ length: steps }, (_, i) => (
+              <mesh
+                key={i}
+                position={[0, rise * (i + 0.5), -d / 2 + tread * (i + 0.5)]}
+                castShadow
+                receiveShadow
+              >
+                <boxGeometry
+                  args={[
+                    w,
+                    item.shape === "stair-floating" ? 0.22 : rise,
+                    tread * (item.shape === "stair-floating" ? 1.08 : 1),
+                  ]}
+                />
+                <meshStandardMaterial {...matProps} />
+              </mesh>
+            ))}
+            {/* Handrail */}
+            <mesh
+              position={[w / 2 - 0.08, h / 2 + 2.8, 0]}
+              rotation={[-Math.atan2(h, d), 0, 0]}
+            >
+              <boxGeometry args={[0.1, 0.12, Math.hypot(h, d)]} />
+              <meshStandardMaterial color="#3d3236" metalness={0.7} roughness={0.35} />
+            </mesh>
+          </group>
+        );
+      }
+
+      case "stair-l": {
+        const steps = 6;
+        const rise = h / (steps * 2);
+        return (
+          <group>
+            {Array.from({ length: steps }, (_, i) => (
+              <mesh
+                key={`a-${i}`}
+                position={[-w * 0.25, rise * (i + 0.5), -d / 2 + (d * 0.65 * (i + 0.5)) / steps]}
+                castShadow
+                receiveShadow
+              >
+                <boxGeometry args={[w * 0.48, rise, (d * 0.65) / steps]} />
+                <meshStandardMaterial {...matProps} />
+              </mesh>
+            ))}
+            {/* Landing */}
+            <mesh position={[-w * 0.25, h * 0.5, d * 0.28]} castShadow receiveShadow>
+              <boxGeometry args={[w * 0.5, rise, d * 0.36]} />
+              <meshStandardMaterial {...matProps} />
+            </mesh>
+            {Array.from({ length: steps }, (_, i) => (
+              <mesh
+                key={`b-${i}`}
+                position={[
+                  (w * 0.48 * (i + 0.5)) / steps,
+                  h * 0.5 + rise * (i + 0.5),
+                  d * 0.28,
+                ]}
+                castShadow
+                receiveShadow
+              >
+                <boxGeometry args={[(w * 0.5) / steps, rise, d * 0.36]} />
+                <meshStandardMaterial {...matProps} />
+              </mesh>
+            ))}
+          </group>
+        );
+      }
+
+      case "stair-u": {
+        const steps = 6;
+        const rise = h / (steps * 2);
+        return (
+          <group>
+            {Array.from({ length: steps }, (_, i) => (
+              <mesh
+                key={`u1-${i}`}
+                position={[-w * 0.26, rise * (i + 0.5), -d * 0.4 + (d * 0.55 * i) / steps]}
+                castShadow
+                receiveShadow
+              >
+                <boxGeometry args={[w * 0.44, rise, (d * 0.58) / steps]} />
+                <meshStandardMaterial {...matProps} />
+              </mesh>
+            ))}
+            <mesh position={[0, h * 0.5, d * 0.28]} castShadow receiveShadow>
+              <boxGeometry args={[w * 0.96, rise, d * 0.32]} />
+              <meshStandardMaterial {...matProps} />
+            </mesh>
+            {Array.from({ length: steps }, (_, i) => (
+              <mesh
+                key={`u2-${i}`}
+                position={[w * 0.26, h * 0.5 + rise * (i + 0.5), d * 0.08 - (d * 0.55 * i) / steps]}
+                castShadow
+                receiveShadow
+              >
+                <boxGeometry args={[w * 0.44, rise, (d * 0.58) / steps]} />
+                <meshStandardMaterial {...matProps} />
+              </mesh>
+            ))}
+          </group>
+        );
+      }
+
+      case "stair-spiral": {
+        const steps = 14;
+        const rise = h / steps;
+        const r = Math.min(w, d) * 0.46;
+        return (
+          <group>
+            <mesh position={[0, h / 2, 0]} castShadow>
+              <cylinderGeometry args={[0.32, 0.36, h, 16]} />
+              <meshStandardMaterial color="#3d3236" metalness={0.8} roughness={0.3} />
+            </mesh>
+            {Array.from({ length: steps }, (_, i) => {
+              const ang = (i / steps) * Math.PI * 2.2;
+              return (
+                <group
+                  key={i}
+                  position={[0, rise * (i + 0.5), 0]}
+                  rotation={[0, ang, 0]}
+                >
+                  <mesh position={[r * 0.5, 0, 0]} castShadow receiveShadow>
+                    <boxGeometry args={[r, 0.16, r * 0.42]} />
+                    <meshStandardMaterial {...matProps} />
+                  </mesh>
+                </group>
+              );
+            })}
+          </group>
+        );
+      }
 
       case "plant":
         return (
@@ -440,6 +950,7 @@ export function FurnitureModel3D({
         ref={groupRef}
         position={[cx, cy, cz]}
         rotation={[0, rotY, 0]}
+        scale={[item.flipX ? -1 : 1, 1, item.flipY ? -1 : 1]}
         onPointerDown={(event) => {
           if (isEditing || item.locked || event.button !== 0) return;
           event.stopPropagation();

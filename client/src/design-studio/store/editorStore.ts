@@ -1425,15 +1425,22 @@ export const useEditorStore = create<EditorState>()(
       loadProjectData: (data) =>
         set((state) => {
           const rooms = data.rooms?.length ? data.rooms : state.rooms;
+          const floors = data.floors?.length ? data.floors : defaultFloors;
+          const activeFloorId = floors[0]?.id ?? "floor-ground";
           const activeId = rooms[0]?.id ?? null;
           return {
             projectId: data.id !== undefined ? data.id : state.projectId,
             projectName: data.projectName ?? state.projectName,
+            floors,
+            activeFloorId,
             rooms,
             room: syncActiveRoom(rooms, activeId),
             activeRoomId: activeId,
+            balconies: data.balconies ?? [],
             customWalls: data.customWalls ?? [],
             annotations: data.annotations ?? [],
+            mergedWallPairs: (data as { mergedWallPairs?: string[] }).mergedWallPairs ?? [],
+            separateWallPairs: (data as { separateWallPairs?: string[] }).separateWallPairs ?? [],
             settings: data.settings
               ? { ...defaultSettings, ...data.settings }
               : state.settings,

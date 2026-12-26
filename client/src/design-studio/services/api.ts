@@ -72,9 +72,13 @@ export const api = {
   createProject: (payload: {
     name: string;
     description?: string;
+    floors?: unknown[];
     rooms: unknown[];
+    balconies?: unknown[];
     customWalls: unknown[];
     annotations: unknown[];
+    mergedWallPairs?: string[];
+    separateWallPairs?: string[];
     settings: ProjectSettings;
   }) =>
     request<{ project: SavedProjectSummary }>("/projects", {
@@ -87,9 +91,13 @@ export const api = {
     payload: Partial<{
       name: string;
       description: string;
+      floors: unknown[];
       rooms: unknown[];
+      balconies: unknown[];
       customWalls: unknown[];
       annotations: unknown[];
+      mergedWallPairs: string[];
+      separateWallPairs: string[];
       settings: ProjectSettings;
     }>
   ) =>
