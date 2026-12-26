@@ -3,10 +3,11 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { ContactShadows, Grid, OrbitControls } from "@react-three/drei";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import * as THREE from "three";
-import { Play, Pause, RotateCcw, X, Footprints } from "lucide-react";
+import { Play, Pause, RotateCcw, X, Footprints, Download, Square } from "lucide-react";
 import { useEditorStore } from "../store/editorStore";
 import { RoomMesh3D } from "../three/RoomMesh3D";
 import { RoofMesh3D } from "../three/RoofMesh3D";
+import type { WallSide } from "../types/design.types";
 
 interface Waypoint {
   label: string;
@@ -14,31 +15,58 @@ interface Waypoint {
   look: [number, number, number];
 }
 
+function getDoorGeometry(
+  room: { x: number; y: number; width: number; height: number },
+  door?: { wall: WallSide; offset: number; width: number }
+) {
+  const wall: WallSide = door?.wall ?? "south";
+  const mid = door
+    ? door.offset + door.width / 2
+    : wall === "north" || wall === "south"
+      ? room.width / 2
+      : room.height / 2;
+
+  // Exact door center & outward normal for ANY wall direction
+  if (wall === "north") {
+    return { dx: room.x + mid, dz: room.y, nx: 0, nz: -1 };
+  }
+  if (wall === "south") {
+    return { dx: room.x + mid, dz: room.y + room.height, nx: 0, nz: 1 };
+  }
+  if (wall === "west") {
+    return { dx: room.x, dz: room.y + mid, nx: -1, nz: 0 };
+  }
+  return { dx: room.x + room.width, dz: room.y + mid, nx: 1, nz: 0 };
+}
+
 function TourCamera({
   waypoints,
+  totalDurationSec,
   playing,
   restartSeq,
   onLabelChange,
+  onProgress,
   onFinished,
   onUserInteract,
 }: {
   waypoints: Waypoint[];
+  totalDurationSec: number;
   playing: boolean;
   restartSeq: number;
   onLabelChange: (label: string) => void;
+  onProgress: (p: number) => void;
   onFinished: () => void;
   onUserInteract: () => void;
 }) {
   const { camera } = useThree();
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
-  const segIdx = useRef(0);
-  const segT = useRef(0);
+  const elapsedRef = useRef(0);
+  const lastLabelRef = useRef("");
   const targetVec = useMemo(() => new THREE.Vector3(), []);
   const posVec = useMemo(() => new THREE.Vector3(), []);
 
   useEffect(() => {
-    segIdx.current = 0;
-    segT.current = 0;
+    elapsedRef.current = 0;
     if (waypoints[0]) {
       camera.position.set(...waypoints[0].pos);
       if (controlsRef.current) {
@@ -47,31 +75,33 @@ function TourCamera({
       } else {
         camera.lookAt(...waypoints[0].look);
       }
+      lastLabelRef.current = waypoints[0].label;
       onLabelChange(waypoints[0].label);
+      onProgress(0);
     }
-  }, [restartSeq, waypoints, camera, onLabelChange]);
+  }, [restartSeq, waypoints, camera, onLabelChange, onProgress]);
 
   useFrame((_, delta) => {
     if (!playing || waypoints.length < 2) return;
     const dt = Math.min(delta, 0.05);
-    const speed = 0.2; // relaxed smooth ~5s per room stop
-    segT.current += dt * speed;
+    elapsedRef.current = Math.min(totalDurationSec, elapsedRef.current + dt);
 
-    if (segT.current >= 1) {
-      segT.current = 0;
-      if (segIdx.current < waypoints.length - 2) {
-        segIdx.current += 1;
-        onLabelChange(waypoints[segIdx.current + 1].label);
-      } else {
-        onFinished();
-        return;
-      }
-    }
+    const overall = elapsedRef.current / Math.max(1, totalDurationSec);
+    onProgress(overall);
 
-    const a = waypoints[segIdx.current];
-    const b = waypoints[segIdx.current + 1];
-    const t = segT.current;
+    const segCount = waypoints.length - 1;
+    const scaled = overall * segCount;
+    const segIdx = Math.min(segCount - 1, Math.floor(scaled));
+    const t = scaled - segIdx;
     const s = t * t * (3 - 2 * t);
+
+    const a = waypoints[segIdx];
+    const b = waypoints[segIdx + 1];
+
+    if (b.label !== lastLabelRef.current) {
+      lastLabelRef.current = b.label;
+      onLabelChange(b.label);
+    }
 
     posVec.set(
       THREE.MathUtils.lerp(a.pos[0], b.pos[0], s),
@@ -91,9 +121,12 @@ function TourCamera({
     } else {
       camera.lookAt(targetVec);
     }
+
+    if (elapsedRef.current >= totalDurationSec) {
+      onFinished();
+    }
   });
 
-  // Full 360° interactive camera rotation (horizontal & vertical) throughout the tour
   return (
     <OrbitControls
       ref={controlsRef}
@@ -103,7 +136,7 @@ function TourCamera({
       enablePan
       enableZoom
       minDistance={3}
-      maxDistance={90}
+      maxDistance={100}
       maxPolarAngle={Math.PI * 0.495}
       onStart={onUserInteract}
     />
@@ -115,45 +148,52 @@ interface HouseTourModalProps {
   onClose: () => void;
 }
 
-/**
- * Full-screen cinematic House Tour Preview built directly from the user's
- * ACTUAL saved project (rooms, floors, doors, windows, furniture, roof & materials).
- */
 export default function HouseTourModal({ open, onClose }: HouseTourModalProps) {
-  const { rooms, floors, balconies, separateWallPairs, customWalls, settings } =
+  const { rooms, floors, balconies, separateWallPairs, customWalls, settings, projectName } =
     useEditorStore();
   const [playing, setPlaying] = useState(true);
   const [restartSeq, setRestartSeq] = useState(0);
-  const [currentLabel, setCurrentLabel] = useState("Exterior Entrance");
+  const [progress, setProgress] = useState(0);
+  const [currentLabel, setCurrentLabel] = useState("Main Entrance");
+  const [recording, setRecording] = useState(false);
 
-  // Compute dynamic real-project waypoints starting outside the front door
+  const glCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+
+  // Exact duration rule: 1 floor = 30s, 2+ floors = 60s (1 minute)
+  const totalDurationSec = floors.length > 1 ? 60 : 30;
+
+  // Build waypoints starting outside the ACTUAL main door on ANY wall direction
   const waypoints = useMemo<Waypoint[]>(() => {
     if (!rooms.length) {
       return [
-        { label: "Empty Site", pos: [12, 8, 16], look: [0, 2, 0] },
-        { label: "Overview", pos: [-12, 10, 14], look: [0, 2, 0] },
+        { label: "Empty Site", pos: [14, 9, 18], look: [0, 2, 0] },
+        { label: "Overview", pos: [-14, 11, 16], look: [0, 2, 0] },
       ];
     }
 
-    const first = rooms[0];
-    const fl0 = floors.find((f) => f.id === (first.floorId ?? "floor-ground"));
+    // Prefer ground-floor room that has a door
+    const mainRoom =
+      rooms.find(
+        (r) => (r.floorId ?? "floor-ground") === (floors[0]?.id ?? "floor-ground") && r.doors.length > 0
+      ) ??
+      rooms.find((r) => r.doors.length > 0) ??
+      rooms[0];
+
+    const fl0 = floors.find((f) => f.id === (mainRoom.floorId ?? "floor-ground"));
     const ey0 = fl0?.elevationY ?? 0;
-    const door = first.doors[0];
-    const doorX = door
-      ? first.x + door.offset + door.width / 2
-      : first.x + first.width / 2;
-    const doorZ = first.y + first.height;
+    const { dx, dz, nx, nz } = getDoorGeometry(mainRoom, mainRoom.doors[0]);
 
     const list: Waypoint[] = [
       {
-        label: "Outside Exterior Entrance",
-        pos: [doorX + 6, ey0 + 10.5, doorZ + 28],
-        look: [doorX, ey0 + 4.2, doorZ],
+        label: `Main Door (${mainRoom.doors[0]?.wall ?? "south"} wall)`,
+        pos: [dx + nx * 24, ey0 + 9.0, dz + nz * 24],
+        look: [dx, ey0 + 4.2, dz],
       },
       {
-        label: "Approaching Front Door",
-        pos: [doorX, ey0 + 6.4, doorZ + 11],
-        look: [first.x + first.width / 2, ey0 + 4.0, first.y + first.height * 0.4],
+        label: "Entering Main Door",
+        pos: [dx + nx * 6, ey0 + 5.8, dz + nz * 6],
+        look: [mainRoom.x + mainRoom.width / 2, ey0 + 3.6, mainRoom.y + mainRoom.height / 2],
       },
     ];
 
@@ -162,47 +202,45 @@ export default function HouseTourModal({ open, onClose }: HouseTourModalProps) {
       const ey = fl?.elevationY ?? 0;
       const cx = r.x + r.width / 2;
       const cz = r.y + r.height / 2;
-      const roomLabel = `${fl?.name ?? "Ground Floor"} · ${r.name}`;
-      // Four-direction panoramic inspection inside every room (Front, Right, Back, Left)
+      const lbl = `${fl?.name ?? "Ground Floor"} · ${r.name}`;
       list.push(
         {
-          label: `${roomLabel} (Front)`,
-          pos: [cx, ey + 6.4, cz + r.height * 0.42],
-          look: [cx, ey + 3.0, cz - r.height * 0.4],
+          label: `${lbl} (Front)`,
+          pos: [cx, ey + 6.2, cz + r.height * 0.4],
+          look: [cx, ey + 3.0, cz - r.height * 0.35],
         },
         {
-          label: `${roomLabel} (Right)`,
-          pos: [cx - r.width * 0.38, ey + 6.4, cz],
-          look: [cx + r.width * 0.4, ey + 3.0, cz],
+          label: `${lbl} (Right)`,
+          pos: [cx - r.width * 0.36, ey + 6.2, cz],
+          look: [cx + r.width * 0.35, ey + 3.0, cz],
         },
         {
-          label: `${roomLabel} (Back)`,
-          pos: [cx, ey + 6.4, cz - r.height * 0.42],
-          look: [cx, ey + 3.0, cz + r.height * 0.4],
+          label: `${lbl} (Back)`,
+          pos: [cx, ey + 6.2, cz - r.height * 0.4],
+          look: [cx, ey + 3.0, cz + r.height * 0.35],
         },
         {
-          label: `${roomLabel} (Left)`,
-          pos: [cx + r.width * 0.38, ey + 6.4, cz],
-          look: [cx - r.width * 0.4, ey + 3.0, cz],
+          label: `${lbl} (Left)`,
+          pos: [cx + r.width * 0.36, ey + 6.2, cz],
+          look: [cx - r.width * 0.35, ey + 3.0, cz],
         }
       );
     });
 
-    // Smooth Top-View layout inspection
     const maxW = Math.max(...rooms.map((r) => r.x + r.width));
     const maxD = Math.max(...rooms.map((r) => r.y + r.height));
-    list.push({
-      label: "Top View · Complete Floor Plan",
-      pos: [maxW / 2, Math.max(30, Math.max(maxW, maxD) * 1.45), maxD / 2 + 0.1],
-      look: [maxW / 2, 0, maxD / 2],
-    });
-
-    // Wide 360° architectural pullback
-    list.push({
-      label: "360° Home Overview (Drag to Orbit)",
-      pos: [maxW + 28, 28, maxD + 30],
-      look: [maxW / 2, 4, maxD / 2],
-    });
+    list.push(
+      {
+        label: "Top View · Floor Plan",
+        pos: [maxW / 2, Math.max(30, Math.max(maxW, maxD) * 1.45), maxD / 2 + 0.1],
+        look: [maxW / 2, 0, maxD / 2],
+      },
+      {
+        label: "360° Overview",
+        pos: [maxW + 26, 26, maxD + 28],
+        look: [maxW / 2, 4, maxD / 2],
+      }
+    );
 
     return list;
   }, [rooms, floors]);
@@ -225,28 +263,76 @@ export default function HouseTourModal({ open, onClose }: HouseTourModalProps) {
     return { minX, maxX, minZ, maxZ, baseY };
   }, [rooms, floors]);
 
+  const stopRecording = () => {
+    if (recorderRef.current && recorderRef.current.state !== "inactive") {
+      recorderRef.current.stop();
+    }
+    setRecording(false);
+  };
+
+  const startDownloadRecording = () => {
+    const canvas = glCanvasRef.current;
+    if (!canvas || typeof MediaRecorder === "undefined") {
+      alert("Video recording is not supported in this browser.");
+      return;
+    }
+
+    const stream = canvas.captureStream(30);
+    const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9")
+      ? "video/webm;codecs=vp9"
+      : "video/webm";
+    const recorder = new MediaRecorder(stream, { mimeType: mime });
+    const chunks: BlobPart[] = [];
+
+    recorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) chunks.push(e.data);
+    };
+    recorder.onstop = () => {
+      const blob = new Blob(chunks, { type: "video/webm" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const safeName = projectName.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "oryn";
+      a.href = url;
+      a.download = `${safeName}-house-tour.webm`;
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+
+    recorderRef.current = recorder;
+    setRestartSeq((s) => s + 1);
+    setPlaying(true);
+    setRecording(true);
+    recorder.start();
+  };
+
   if (!open) return null;
 
   return (
     <div className="fixed inset-0 z-[90] flex flex-col bg-[#150c11] text-white">
       {/* Top Preview Bar */}
       <div className="flex h-11 shrink-0 items-center justify-between border-b border-white/10 bg-[#170e13] px-4">
-        <div className="flex items-center gap-2.5">
-          <Footprints size={15} className="text-[#f8be38]" />
-          <span className="font-serif text-base font-medium">
-            ORYN <span className="text-[#f8be38]">House Tour Preview</span>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <Footprints size={14} className="shrink-0 text-[#f8be38]" />
+          <span className="truncate font-serif text-sm font-medium sm:text-base">
+            ORYN <span className="text-[#f8be38]">House Tour</span>
           </span>
-          <span className="rounded-full bg-[#860239]/60 px-2.5 py-0.5 text-[10px] text-[#DCEBFA]">
+          <span className="hidden rounded-full bg-[#860239]/60 px-2.5 py-0.5 text-[10px] text-[#DCEBFA] sm:inline">
             {currentLabel}
+          </span>
+          <span className="rounded bg-white/10 px-2 py-0.5 font-mono text-[10px] text-[#f8be38]">
+            {totalDurationSec === 60 ? "1:00" : "0:30"}
           </span>
         </div>
 
         <button
           type="button"
-          onClick={onClose}
-          className="inline-flex items-center gap-1.5 rounded-md border border-white/20 px-3 py-1 text-xs text-white/80 hover:border-[#f8be38] hover:text-[#f8be38]"
+          onClick={() => {
+            stopRecording();
+            onClose();
+          }}
+          className="inline-flex items-center gap-1.5 rounded-md border border-white/20 px-3 py-1 text-[11px] text-white/80 hover:border-[#f8be38] hover:text-[#f8be38]"
         >
-          <X size={13} /> Exit Preview
+          <X size={13} /> Exit
         </button>
       </div>
 
@@ -256,11 +342,15 @@ export default function HouseTourModal({ open, onClose }: HouseTourModalProps) {
           shadows
           dpr={[1, 2]}
           camera={{ fov: 62, near: 0.1, far: 400, position: [28, 13, 38] }}
+          gl={{ preserveDrawingBuffer: true, antialias: true }}
+          onCreated={({ gl }) => {
+            glCanvasRef.current = gl.domElement;
+          }}
         >
           <color attach="background" args={["#231a1f"]} />
-          <fog attach="fog" args={["#231a1f", 42, 120]} />
-          <hemisphereLight args={["#DCEBFA", "#443c40", 0.75]} />
-          <ambientLight intensity={0.45} />
+          <fog attach="fog" args={["#231a1f", 42, 130]} />
+          <hemisphereLight args={["#DCEBFA", "#443c40", 0.78]} />
+          <ambientLight intensity={0.48} />
           <directionalLight
             position={[24, 34, 20]}
             intensity={1.55}
@@ -343,22 +433,37 @@ export default function HouseTourModal({ open, onClose }: HouseTourModalProps) {
 
           <TourCamera
             waypoints={waypoints}
+            totalDurationSec={totalDurationSec}
             playing={playing}
             restartSeq={restartSeq}
             onLabelChange={setCurrentLabel}
-            onFinished={() => setPlaying(false)}
+            onProgress={setProgress}
+            onFinished={() => {
+              setPlaying(false);
+              if (recorderRef.current && recorderRef.current.state === "recording") {
+                stopRecording();
+              }
+            }}
             onUserInteract={() => setPlaying(false)}
           />
         </Canvas>
 
-        {/* Bottom Tour Controls */}
-        <div className="absolute bottom-5 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/15 bg-[#170e13]/90 px-3 py-1.5 shadow-2xl backdrop-blur-md">
+        {/* Progress Bar */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1 bg-white/10">
+          <div
+            className="h-full bg-[#f8be38] transition-[width] duration-100"
+            style={{ width: `${Math.min(100, progress * 100)}%` }}
+          />
+        </div>
+
+        {/* Bottom Tour Controls + Download Video */}
+        <div className="absolute bottom-5 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/15 bg-[#170e13]/92 px-3 py-1.5 shadow-2xl backdrop-blur-md">
           <button
             type="button"
             onClick={() => setPlaying((p) => !p)}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#f8be38] px-4 py-1.5 text-xs font-semibold text-[#21151B] hover:bg-[#ffcf5d]"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#f8be38] px-3.5 py-1.5 text-[11px] font-semibold text-[#21151B] hover:bg-[#ffcf5d]"
           >
-            {playing ? <Pause size={13} /> : <Play size={13} />}
+            {playing ? <Pause size={12} /> : <Play size={12} />}
             {playing ? "Pause" : "Resume"}
           </button>
           <button
@@ -367,9 +472,21 @@ export default function HouseTourModal({ open, onClose }: HouseTourModalProps) {
               setRestartSeq((s) => s + 1);
               setPlaying(true);
             }}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3.5 py-1.5 text-xs text-white/85 hover:border-[#f8be38] hover:text-[#f8be38]"
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1.5 text-[11px] text-white/85 hover:border-[#f8be38] hover:text-[#f8be38]"
           >
-            <RotateCcw size={13} /> Restart
+            <RotateCcw size={12} /> Restart
+          </button>
+          <button
+            type="button"
+            onClick={recording ? stopRecording : startDownloadRecording}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[11px] font-medium transition ${
+              recording
+                ? "border-red-400/60 bg-red-500/20 text-red-200"
+                : "border-[#67b3ff]/50 bg-[#67b3ff]/12 text-[#DCEBFA] hover:border-[#f8be38] hover:text-[#f8be38]"
+            }`}
+          >
+            {recording ? <Square size={11} /> : <Download size={12} />}
+            {recording ? "Stop & Save" : "Download Video"}
           </button>
         </div>
       </div>

@@ -537,33 +537,25 @@ const StudioSidebar = () => {
                 />
               </div>
 
-              {/* Canva-style Horizontal Scroll Category Chips */}
-              <div className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto pb-1">
-                <button
-                  type="button"
-                  onClick={() => setActiveCat("all")}
-                  className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-medium transition ${
-                    activeCat === "all"
-                      ? "bg-[#f8be38] text-[#21151B]"
-                      : "bg-white/[0.06] text-white/70 hover:bg-white/12 hover:text-white"
-                  }`}
+              {/* Category Select Dropdown Filter */}
+              <div>
+                <label className="mb-1 block text-[10px] font-medium text-white/55">
+                  Category
+                </label>
+                <select
+                  value={activeCat}
+                  onChange={(e) =>
+                    setActiveCat(e.target.value as FurnitureCategory | "all")
+                  }
+                  className="w-full rounded-md border border-white/15 bg-[#160e12] px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#f8be38]"
                 >
-                  All
-                </button>
-                {FURNITURE_CATEGORIES.map((cat) => (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => setActiveCat(cat.id)}
-                    className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-medium transition ${
-                      activeCat === cat.id
-                        ? "bg-[#f8be38] text-[#21151B]"
-                        : "bg-white/[0.06] text-white/70 hover:bg-white/12 hover:text-white"
-                    }`}
-                  >
-                    {cat.label}
-                  </button>
-                ))}
+                  <option value="all">All Categories</option>
+                  {FURNITURE_CATEGORIES.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.label}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               {/* Thumbnail Grid with 3D-Style Object Previews */}
@@ -648,33 +640,25 @@ const StudioSidebar = () => {
                 </div>
               </div>
 
-              {/* Horizontal Scroll Material Category Chips */}
-              <div className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto pb-1">
-                <button
-                  type="button"
-                  onClick={() => setActiveMatCat("all")}
-                  className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-medium transition ${
-                    activeMatCat === "all"
-                      ? "bg-[#f8be38] text-[#21151B]"
-                      : "bg-white/[0.06] text-white/70 hover:bg-white/12 hover:text-white"
-                  }`}
+              {/* Material Category Select Dropdown Filter */}
+              <div>
+                <label className="mb-1 block text-[10px] font-medium text-white/55">
+                  Material Type
+                </label>
+                <select
+                  value={activeMatCat}
+                  onChange={(e) =>
+                    setActiveMatCat(e.target.value as MaterialCategory | "all")
+                  }
+                  className="w-full rounded-md border border-white/15 bg-[#160e12] px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#f8be38]"
                 >
-                  All
-                </button>
-                {MATERIAL_CATEGORIES.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => setActiveMatCat(c.id)}
-                    className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-medium transition ${
-                      activeMatCat === c.id
-                        ? "bg-[#f8be38] text-[#21151B]"
-                        : "bg-white/[0.06] text-white/70 hover:bg-white/12 hover:text-white"
-                    }`}
-                  >
-                    {c.label}
-                  </button>
-                ))}
+                  <option value="all">All Materials</option>
+                  {MATERIAL_CATEGORIES.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div className="grid grid-cols-2 gap-2">
