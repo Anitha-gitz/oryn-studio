@@ -53,6 +53,13 @@ function CameraController({
   const selectedElementId = useEditorStore((s) => s.selectedElementId);
   const rooms = useEditorStore((s) => s.rooms);
   const keysRef = useRef<Record<string, boolean>>({});
+  const centerRef = useRef(center);
+  const sizeRef = useRef(size);
+
+  useEffect(() => {
+    centerRef.current = center;
+    sizeRef.current = size;
+  }, [center, size]);
 
   useEffect(() => {
     cameraRefOut.current = camera;
@@ -73,9 +80,11 @@ function CameraController({
     };
   }, []);
 
+  // Only reposition camera on initial mount OR explicit user preset/reset/fit actions.
+  // Never snap camera when selecting, placing, moving, or editing objects/properties.
   useEffect(() => {
-    const [cx, , cz] = center;
-    const dist = Math.max(18, size * 1.45);
+    const [cx, , cz] = centerRef.current;
+    const dist = Math.max(18, sizeRef.current * 1.45);
     const controls = controlsRef.current;
 
     if (cameraPreset === "top") {
@@ -88,18 +97,18 @@ function CameraController({
       camera.position.set(cx + dist, 6, cz);
       controls?.target.set(cx, 4, cz);
     } else if (cameraPreset === "walkthrough") {
-      camera.position.set(cx, 5.4, cz + Math.max(4, size * 0.28));
+      camera.position.set(cx, 5.4, cz + Math.max(4, sizeRef.current * 0.28));
       controls?.target.set(cx, 4.8, cz - 4);
     } else {
       camera.position.set(cx + dist * 0.72, dist * 0.62, cz + dist * 0.72);
       controls?.target.set(cx, 2.5, cz);
     }
     controls?.update();
-  }, [cameraPreset, resetTrigger, fitRoomTrigger, center, size, camera]);
+  }, [cameraPreset, resetTrigger, fitRoomTrigger, camera]);
 
-  // Zoom to selected furniture/room
+  // Zoom to selected furniture/room (ignored when camera view is locked)
   useEffect(() => {
-    if (!zoomSelectedTrigger || !selectedElementId) return;
+    if (!zoomSelectedTrigger || !selectedElementId || cameraLocked) return;
     const controls = controlsRef.current;
     for (const r of rooms) {
       const f = r.furniture.find((item) => item.id === selectedElementId);
@@ -127,7 +136,7 @@ function CameraController({
 
   // Smooth 3D Zoom In / Zoom Out preserving camera orientation and object positions
   useEffect(() => {
-    if (!zoom3DCommand || !controlsRef.current) return;
+    if (!zoom3DCommand || !controlsRef.current || cameraLocked) return;
     const controls = controlsRef.current;
     const offset = new THREE.Vector3().subVectors(camera.position, controls.target);
     const currentDist = offset.length();
@@ -138,9 +147,9 @@ function CameraController({
     controls.update();
   }, [zoom3DCommand, camera]);
 
-  // First-person WASD walkthrough movement
+  // First-person WASD walkthrough movement (disabled when camera view is locked)
   useFrame((_, delta) => {
-    if (cameraPreset !== "walkthrough") return;
+    if (cameraPreset !== "walkthrough" || cameraLocked) return;
     const speed = 10 * delta;
     const forward = new THREE.Vector3();
     camera.getWorldDirection(forward);
@@ -976,7 +985,11 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
         <span className="text-[10px] font-medium tracking-wider text-white/85 uppercase">
           3D Live Engine
         </span>
-        {editingObjectId3D ? (
+        {cameraLocked ? (
+          <span className="flex items-center gap-1 rounded bg-[#f8be38]/20 px-1.5 py-0.5 text-[9px] font-medium text-[#f8be38]">
+            <Lock size={9} /> View Locked
+          </span>
+        ) : editingObjectId3D ? (
           <span className="rounded bg-[#67b3ff]/20 px-1.5 py-0.5 text-[9px] text-[#67b3ff]">
             Gizmo Active (Esc)
           </span>
