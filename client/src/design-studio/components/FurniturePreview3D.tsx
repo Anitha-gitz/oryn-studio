@@ -215,6 +215,67 @@ export function FurniturePreview3D({ item }: { item: FurnitureCatalogItem }) {
         </g>
       )}
 
+      {(item.shape === "toilet" ||
+        item.shape === "toilet-wall-hung" ||
+        item.shape === "toilet-one-piece" ||
+        item.shape === "toilet-traditional") && (
+        <g>
+          {/* Tank */}
+          {item.shape !== "toilet-wall-hung" && (
+            <rect
+              x="28"
+              y={item.shape === "toilet-traditional" ? "10" : "15"}
+              width="24"
+              height={item.shape === "toilet-traditional" ? "16" : "12"}
+              rx="2"
+              fill={c}
+              stroke="rgba(0,0,0,0.22)"
+              strokeWidth="0.7"
+            />
+          )}
+          {item.shape === "toilet-wall-hung" && (
+            <rect x="28" y="13" width="24" height="10" rx="1.5" fill="#d4d4d8" stroke="rgba(0,0,0,0.2)" strokeWidth="0.7" />
+          )}
+          {/* Bowl */}
+          <ellipse cx="40" cy="34" rx="12" ry="9" fill={c} stroke="rgba(0,0,0,0.22)" strokeWidth="0.8" />
+          <ellipse cx="40" cy="33" rx="9" ry="6" fill="rgba(255,255,255,0.65)" />
+        </g>
+      )}
+
+      {(item.shape === "pillar-classical" ||
+        item.shape === "pillar-modern" ||
+        item.shape === "pillar-decorative" ||
+        item.shape === "pillar-square" ||
+        item.shape === "pillar-round" ||
+        item.shape === "pillar-column") && (
+        <g>
+          {/* Plinth base */}
+          <rect x="28" y="42" width="24" height="6" rx="1" fill={c} stroke="rgba(0,0,0,0.25)" strokeWidth="0.7" />
+          {/* Shaft */}
+          <rect
+            x={item.shape === "pillar-round" || item.shape === "pillar-classical" ? "33" : "32"}
+            y="14"
+            width={item.shape === "pillar-round" || item.shape === "pillar-classical" ? "14" : "16"}
+            height="28"
+            fill={c}
+            stroke="rgba(0,0,0,0.22)"
+            strokeWidth="0.7"
+          />
+          {item.shape === "pillar-modern" && (
+            <rect x="31" y="27" width="18" height="2.5" fill="#f8be38" />
+          )}
+          {item.shape === "pillar-classical" && (
+            <>
+              <line x1="36" y1="15" x2="36" y2="41" stroke="rgba(0,0,0,0.2)" strokeWidth="0.8" />
+              <line x1="40" y1="15" x2="40" y2="41" stroke="rgba(0,0,0,0.2)" strokeWidth="0.8" />
+              <line x1="44" y1="15" x2="44" y2="41" stroke="rgba(0,0,0,0.2)" strokeWidth="0.8" />
+            </>
+          )}
+          {/* Capital */}
+          <rect x="27" y="9" width="26" height="5" rx="1" fill={c} stroke="rgba(0,0,0,0.25)" strokeWidth="0.7" />
+        </g>
+      )}
+
       {(item.shape === "sink" || item.shape === "hob" || item.shape === "chimney" || item.shape === "oven" || item.shape === "shower" || item.shape === "mirror" || item.shape === "faucet" || item.shape === "pendant-light" || item.shape === "ceiling-light" || item.shape === "spotlight" || item.shape === "wall-light" || item.shape === "led-strip") && (
         <g>
           <rect x="24" y="16" width="32" height="24" rx="4" fill={c} stroke="rgba(255,255,255,0.25)" strokeWidth="0.8" />

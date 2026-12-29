@@ -4,7 +4,9 @@ import type {
   Balcony,
   BuildingFloor,
   CameraPreset,
+  CustomFloor,
   CustomWall,
+  CustomWallOpening,
   Door,
   EditorTool,
   FurnitureCatalogItem,
@@ -285,6 +287,7 @@ const snapshotFromState = (state: {
   projectName: string;
   rooms: Room[];
   customWalls: CustomWall[];
+  customFloors: CustomFloor[];
   annotations: MeasurementAnnotation[];
   mergedWallPairs: string[];
   separateWallPairs: string[];
@@ -299,6 +302,7 @@ const snapshotFromState = (state: {
   projectName: state.projectName,
   rooms: JSON.parse(JSON.stringify(state.rooms)),
   customWalls: JSON.parse(JSON.stringify(state.customWalls)),
+  customFloors: JSON.parse(JSON.stringify(state.customFloors)),
   annotations: JSON.parse(JSON.stringify(state.annotations)),
   settings: JSON.parse(JSON.stringify(state.settings)),
 });
@@ -362,6 +366,7 @@ interface EditorState {
   viewMode: ViewMode;
   theme: "dark" | "light";
   cameraPreset: CameraPreset;
+  cameraLocked: boolean;
   cameraResetTrigger: number;
   zoom3DCommand: { dir: 1 | -1; seq: number } | null;
   transformMode: "translate" | "rotate" | "scale";
@@ -383,6 +388,7 @@ interface EditorState {
   // Backward-compatible getter-like field kept synced with activeRoom
   room: Room | null;
   customWalls: CustomWall[];
+  customFloors: CustomFloor[];
   annotations: MeasurementAnnotation[];
   mergedWallPairs: string[];
   separateWallPairs: string[];
@@ -404,6 +410,8 @@ interface EditorState {
   setViewMode: (mode: ViewMode) => void;
   toggleTheme: () => void;
   setCameraPreset: (preset: CameraPreset) => void;
+  toggleCameraLocked: () => void;
+  setCameraLocked: (locked: boolean) => void;
   triggerCameraReset: () => void;
   recenterBuilding: () => void;
   zoomCamera3D: (dir: 1 | -1) => void;
@@ -434,6 +442,12 @@ interface EditorState {
   addCustomWall: (wall: Omit<CustomWall, "id">) => void;
   updateCustomWall: (id: string, updates: Partial<Omit<CustomWall, "id">>) => void;
   deleteCustomWall: (id: string) => void;
+  addCustomWallOpening: (wallId: string, opening: Omit<CustomWallOpening, "id">) => void;
+  updateCustomWallOpening: (wallId: string, openingId: string, updates: Partial<Omit<CustomWallOpening, "id">>) => void;
+  deleteCustomWallOpening: (wallId: string, openingId: string) => void;
+  addCustomFloor: (floor: Omit<CustomFloor, "id">) => void;
+  updateCustomFloor: (id: string, updates: Partial<Omit<CustomFloor, "id">>) => void;
+  deleteCustomFloor: (id: string) => void;
   resolvePendingWallMerge: (merge: boolean) => void;
   checkForAdjacentWalls: (roomId: string) => void;
 
@@ -510,6 +524,7 @@ export const useEditorStore = create<EditorState>()(
       viewMode: "split",
       theme: "dark",
       cameraPreset: "perspective",
+      cameraLocked: false,
       cameraResetTrigger: 0,
       zoom3DCommand: null,
       transformMode: "translate",
@@ -530,6 +545,7 @@ export const useEditorStore = create<EditorState>()(
       rooms: [initialStarter],
       room: initialStarter,
       customWalls: [],
+      customFloors: [],
       annotations: [],
       mergedWallPairs: [],
       separateWallPairs: [],
@@ -558,6 +574,9 @@ export const useEditorStore = create<EditorState>()(
       toggleTheme: () =>
         set((state) => ({ theme: state.theme === "dark" ? "light" : "dark" })),
       setCameraPreset: (cameraPreset) => set({ cameraPreset }),
+      toggleCameraLocked: () =>
+        set((state) => ({ cameraLocked: !state.cameraLocked })),
+      setCameraLocked: (cameraLocked) => set({ cameraLocked }),
       triggerCameraReset: () =>
         set((state) => ({
           cameraPreset: "perspective",
@@ -877,7 +896,12 @@ export const useEditorStore = create<EditorState>()(
 
       addCustomWall: (wall) =>
         set((state) => {
-          const created: CustomWall = { ...wall, id: crypto.randomUUID() };
+          const created: CustomWall = {
+            floorId: state.activeFloorId,
+            openings: [],
+            ...wall,
+            id: crypto.randomUUID(),
+          };
           return {
             ...pushHistory(state),
             customWalls: [...state.customWalls, created],
@@ -900,6 +924,84 @@ export const useEditorStore = create<EditorState>()(
           customWalls: state.customWalls.filter((w) => w.id !== id),
           selectedElementId:
             state.selectedElementId === id ? null : state.selectedElementId,
+        })),
+
+      addCustomWallOpening: (wallId, opening) =>
+        set((state) => {
+          const created: CustomWallOpening = {
+            ...opening,
+            id: crypto.randomUUID(),
+          };
+          return {
+            ...pushHistory(state),
+            customWalls: state.customWalls.map((w) =>
+              w.id === wallId
+                ? { ...w, openings: [...(w.openings ?? []), created] }
+                : w
+            ),
+            selectedElementId: wallId,
+            selectedElementIds: [wallId],
+          };
+        }),
+
+      updateCustomWallOpening: (wallId, openingId, updates) =>
+        set((state) => ({
+          ...pushHistory(state),
+          customWalls: state.customWalls.map((w) =>
+            w.id === wallId
+              ? {
+                  ...w,
+                  openings: (w.openings ?? []).map((o) =>
+                    o.id === openingId ? { ...o, ...updates } : o
+                  ),
+                }
+              : w
+          ),
+        })),
+
+      deleteCustomWallOpening: (wallId, openingId) =>
+        set((state) => ({
+          ...pushHistory(state),
+          customWalls: state.customWalls.map((w) =>
+            w.id === wallId
+              ? {
+                  ...w,
+                  openings: (w.openings ?? []).filter((o) => o.id !== openingId),
+                }
+              : w
+          ),
+        })),
+
+      addCustomFloor: (floor) =>
+        set((state) => {
+          const created: CustomFloor = {
+            ...floor,
+            floorId: floor.floorId || state.activeFloorId,
+            id: crypto.randomUUID(),
+          };
+          return {
+            ...pushHistory(state),
+            customFloors: [...state.customFloors, created],
+            selectedElementId: created.id,
+            selectedElementIds: [created.id],
+          };
+        }),
+
+      updateCustomFloor: (id, updates) =>
+        set((state) => ({
+          ...pushHistory(state),
+          customFloors: state.customFloors.map((f) =>
+            f.id === id ? { ...f, ...updates } : f
+          ),
+        })),
+
+      deleteCustomFloor: (id) =>
+        set((state) => ({
+          ...pushHistory(state),
+          customFloors: state.customFloors.filter((f) => f.id !== id),
+          selectedElementId:
+            state.selectedElementId === id ? null : state.selectedElementId,
+          selectedElementIds: state.selectedElementIds.filter((x) => x !== id),
         })),
 
       checkForAdjacentWalls: (roomId) => {
@@ -1093,8 +1195,54 @@ export const useEditorStore = create<EditorState>()(
 
       addFurnitureFromCatalog: (catalog) => {
         const state = get();
-        const target = syncActiveRoom(state.rooms, state.activeRoomId);
+        const activeFloorRooms = state.rooms.filter(
+          (r) => (r.floorId ?? "floor-ground") === state.activeFloorId
+        );
+        const target =
+          activeFloorRooms.find((r) => r.id === state.activeRoomId) ??
+          activeFloorRooms[0] ??
+          syncActiveRoom(state.rooms, state.activeRoomId);
         if (!target) return false;
+
+        // Place directly onto a selected balcony on the active floor
+        const selectedBalcony = state.balconies.find(
+          (b) =>
+            b.id === state.selectedElementId &&
+            (b.floorId ?? "floor-ground") === state.activeFloorId
+        );
+        if (selectedBalcony && catalog.category !== "parking") {
+          const bx = selectedBalcony.x + (selectedBalcony.width - catalog.width) / 2 - target.x;
+          const by = selectedBalcony.y + (selectedBalcony.depth - catalog.depth) / 2 - target.y;
+          set({ activeRoomId: target.id, room: target });
+          get().addFurniture({
+            assetKey: catalog.assetKey,
+            name: catalog.name,
+            category: catalog.category,
+            x: Number(bx.toFixed(2)),
+            y: Number(by.toFixed(2)),
+            z: 0,
+            width: catalog.width,
+            height: catalog.depth,
+            elevationHeight: catalog.height,
+            rotation: 0,
+            color: catalog.defaultColor,
+            materialId: catalog.defaultMaterialId,
+            roughness: catalog.roughness,
+            metalness: catalog.metalness,
+            shape: catalog.shape,
+            modelUrl: catalog.modelUrl,
+            locked: false,
+            visible: true,
+            groupId: null,
+            layer: catalog.category === "lighting" ? "lighting" : "furniture",
+          });
+          return true;
+        }
+
+        // Ensure activeRoomId matches the target room on the active floor
+        if (state.activeRoomId !== target.id) {
+          set({ activeRoomId: target.id, room: target });
+        }
 
         // Place car parking / garage outdoor elements OUTSIDE the house footprint
         if (catalog.category === "parking") {
@@ -1444,6 +1592,7 @@ export const useEditorStore = create<EditorState>()(
               ? state.activeRoomId
               : nextActive,
             customWalls: previous.customWalls,
+            customFloors: previous.customFloors ?? state.customFloors,
             annotations: previous.annotations,
             settings: previous.settings,
             past: state.past.slice(0, -1),
@@ -1461,6 +1610,7 @@ export const useEditorStore = create<EditorState>()(
             rooms: next.rooms,
             room: syncActiveRoom(next.rooms, state.activeRoomId) ?? next.rooms[0] ?? null,
             customWalls: next.customWalls,
+            customFloors: next.customFloors ?? state.customFloors,
             annotations: next.annotations,
             settings: next.settings,
             past: [...state.past.slice(-(MAX_HISTORY - 1)), currentSnap],
@@ -1484,6 +1634,7 @@ export const useEditorStore = create<EditorState>()(
             activeRoomId: activeId,
             balconies: data.balconies ?? [],
             customWalls: data.customWalls ?? [],
+            customFloors: data.customFloors ?? [],
             annotations: data.annotations ?? [],
             mergedWallPairs: (data as { mergedWallPairs?: string[] }).mergedWallPairs ?? [],
             separateWallPairs: (data as { separateWallPairs?: string[] }).separateWallPairs ?? [],
@@ -1516,6 +1667,7 @@ export const useEditorStore = create<EditorState>()(
           activeFloorId: starter ? "floor-ground" : "",
           balconies: [],
           customWalls: [],
+          customFloors: [],
           annotations: [],
           mergedWallPairs: [],
           separateWallPairs: [],
@@ -1540,6 +1692,7 @@ export const useEditorStore = create<EditorState>()(
         showAllFloors3D: state.showAllFloors3D,
         balconies: state.balconies,
         customWalls: state.customWalls,
+        customFloors: state.customFloors,
         mergedWallPairs: state.mergedWallPairs,
         separateWallPairs: state.separateWallPairs,
         annotations: state.annotations,

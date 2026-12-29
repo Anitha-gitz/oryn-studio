@@ -76,6 +76,7 @@ export const api = {
     rooms: unknown[];
     balconies?: unknown[];
     customWalls: unknown[];
+    customFloors?: unknown[];
     annotations: unknown[];
     mergedWallPairs?: string[];
     separateWallPairs?: string[];
@@ -95,6 +96,7 @@ export const api = {
       rooms: unknown[];
       balconies: unknown[];
       customWalls: unknown[];
+      customFloors: unknown[];
       annotations: unknown[];
       mergedWallPairs: string[];
       separateWallPairs: string[];

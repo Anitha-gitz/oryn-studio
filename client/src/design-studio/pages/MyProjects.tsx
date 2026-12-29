@@ -42,6 +42,7 @@ const MyProjects = () => {
       rooms: proj.rooms,
       balconies: proj.balconies,
       customWalls: proj.customWalls,
+      customFloors: proj.customFloors,
       annotations: proj.annotations,
       settings: proj.settings as never,
       ...( { mergedWallPairs: proj.mergedWallPairs ?? [], separateWallPairs: proj.separateWallPairs ?? [] } as object ),

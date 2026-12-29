@@ -149,7 +149,7 @@ interface HouseTourModalProps {
 }
 
 export default function HouseTourModal({ open, onClose }: HouseTourModalProps) {
-  const { rooms, floors, balconies, separateWallPairs, customWalls, settings, projectName } =
+  const { rooms, floors, balconies, separateWallPairs, customWalls, customFloors, settings, projectName } =
     useEditorStore();
   const [playing, setPlaying] = useState(true);
   const [restartSeq, setRestartSeq] = useState(0);
@@ -166,19 +166,23 @@ export default function HouseTourModal({ open, onClose }: HouseTourModalProps) {
     totalDurationSec % 60
   ).padStart(2, "0")}`;
 
-  // Build waypoints starting outside the ACTUAL main door on ANY wall direction
+  // Build waypoints starting outside the ACTUAL main door on ANY wall direction,
+  // slightly zoomed out, and physically walking up any placed staircase between floors
   const waypoints = useMemo<Waypoint[]>(() => {
     if (!rooms.length) {
       return [
-        { label: "Empty Site", pos: [14, 9, 18], look: [0, 2, 0] },
-        { label: "Overview", pos: [-14, 11, 16], look: [0, 2, 0] },
+        { label: "Empty Site", pos: [18, 11, 22], look: [0, 2, 0] },
+        { label: "Overview", pos: [-18, 13, 20], look: [0, 2, 0] },
       ];
     }
+
+    const sortedFloors = [...floors].sort((a, b) => a.elevationY - b.elevationY);
+    const groundFloor = sortedFloors[0] ?? { id: "floor-ground", name: "Ground Floor", level: 0, elevationY: 0 };
 
     // Prefer ground-floor room that has a door
     const mainRoom =
       rooms.find(
-        (r) => (r.floorId ?? "floor-ground") === (floors[0]?.id ?? "floor-ground") && r.doors.length > 0
+        (r) => (r.floorId ?? "floor-ground") === groundFloor.id && r.doors.length > 0
       ) ??
       rooms.find((r) => r.doors.length > 0) ??
       rooms[0];
@@ -190,44 +194,106 @@ export default function HouseTourModal({ open, onClose }: HouseTourModalProps) {
     const list: Waypoint[] = [
       {
         label: `Main Door (${mainRoom.doors[0]?.wall ?? "south"} wall)`,
-        pos: [dx + nx * 24, ey0 + 9.0, dz + nz * 24],
-        look: [dx, ey0 + 4.2, dz],
+        pos: [dx + nx * 30, ey0 + 11.0, dz + nz * 30],
+        look: [dx, ey0 + 4.4, dz],
       },
       {
         label: "Entering Main Door",
-        pos: [dx + nx * 6, ey0 + 5.8, dz + nz * 6],
-        look: [mainRoom.x + mainRoom.width / 2, ey0 + 3.6, mainRoom.y + mainRoom.height / 2],
+        pos: [dx + nx * 8, ey0 + 6.0, dz + nz * 8],
+        look: [mainRoom.x + mainRoom.width / 2, ey0 + 3.8, mainRoom.y + mainRoom.height / 2],
       },
     ];
 
-    rooms.forEach((r) => {
-      const fl = floors.find((f) => f.id === (r.floorId ?? "floor-ground"));
-      const ey = fl?.elevationY ?? 0;
-      const cx = r.x + r.width / 2;
-      const cz = r.y + r.height / 2;
-      const lbl = `${fl?.name ?? "Ground Floor"} · ${r.name}`;
-      list.push(
-        {
-          label: `${lbl} (Front)`,
-          pos: [cx, ey + 6.2, cz + r.height * 0.4],
-          look: [cx, ey + 3.0, cz - r.height * 0.35],
-        },
-        {
-          label: `${lbl} (Right)`,
-          pos: [cx - r.width * 0.36, ey + 6.2, cz],
-          look: [cx + r.width * 0.35, ey + 3.0, cz],
-        },
-        {
-          label: `${lbl} (Back)`,
-          pos: [cx, ey + 6.2, cz - r.height * 0.4],
-          look: [cx, ey + 3.0, cz + r.height * 0.35],
-        },
-        {
-          label: `${lbl} (Left)`,
-          pos: [cx + r.width * 0.36, ey + 6.2, cz],
-          look: [cx - r.width * 0.35, ey + 3.0, cz],
-        }
+    sortedFloors.forEach((fl, fIdx) => {
+      const floorRooms = rooms.filter(
+        (r) => (r.floorId ?? "floor-ground") === fl.id
       );
+      const ey = fl.elevationY ?? 0;
+
+      // If climbing from a previous floor, physically walk up the actual staircase
+      if (fIdx > 0) {
+        const prevFl = sortedFloors[fIdx - 1];
+        const prevEy = prevFl.elevationY ?? 0;
+        const deltaY = ey - prevEy;
+        let stairEntry: { x: number; z: number; w: number; d: number; rotDeg: number; name: string } | null = null;
+        for (const r of rooms) {
+          if ((r.floorId ?? "floor-ground") !== prevFl.id) continue;
+          const s = r.furniture.find((f) => f.category === "staircase");
+          if (s) {
+            stairEntry = {
+              x: r.x + s.x + s.width / 2,
+              z: r.y + s.y + s.height / 2,
+              w: s.width,
+              d: s.height,
+              rotDeg: s.rotation || 0,
+              name: s.name,
+            };
+            break;
+          }
+        }
+        if (stairEntry) {
+          const rad = (-stairEntry.rotDeg * Math.PI) / 180;
+          const fwdX = Math.sin(rad);
+          const fwdZ = Math.cos(rad);
+          const run = Math.max(4, stairEntry.d * 0.48);
+          const bx = stairEntry.x - fwdX * run;
+          const bz = stairEntry.z - fwdZ * run;
+          const tx = stairEntry.x + fwdX * run;
+          const tz = stairEntry.z + fwdZ * run;
+          const stepFracs = [0, 0.25, 0.5, 0.75, 1];
+          stepFracs.forEach((frac) => {
+            list.push({
+              label: `Walking up ${stairEntry!.name} (${Math.round(frac * 100)}%)`,
+              pos: [
+                THREE.MathUtils.lerp(bx, tx, frac),
+                prevEy + deltaY * frac + 4.9,
+                THREE.MathUtils.lerp(bz, tz, frac),
+              ],
+              look: [
+                THREE.MathUtils.lerp(bx, tx, Math.min(1, frac + 0.22)),
+                prevEy + deltaY * Math.min(1, frac + 0.22) + 4.4,
+                THREE.MathUtils.lerp(bz, tz, Math.min(1, frac + 0.22)),
+              ],
+            });
+          });
+        } else if (floorRooms.length > 0) {
+          // Graceful transition when user hasn't placed a staircase yet
+          const r0 = floorRooms[0];
+          list.push({
+            label: `Moving to ${fl.name}`,
+            pos: [r0.x + r0.width * 0.5, ey + 6.4, r0.y + r0.height * 0.92],
+            look: [r0.x + r0.width / 2, ey + 3.2, r0.y + r0.height / 2],
+          });
+        }
+      }
+
+      floorRooms.forEach((r) => {
+        const cx = r.x + r.width / 2;
+        const cz = r.y + r.height / 2;
+        const lbl = `${fl.name} · ${r.name}`;
+        list.push(
+          {
+            label: `${lbl} (Front)`,
+            pos: [cx, ey + 6.6, cz + r.height * 0.46],
+            look: [cx, ey + 3.0, cz - r.height * 0.35],
+          },
+          {
+            label: `${lbl} (Right)`,
+            pos: [cx - r.width * 0.44, ey + 6.6, cz],
+            look: [cx + r.width * 0.35, ey + 3.0, cz],
+          },
+          {
+            label: `${lbl} (Back)`,
+            pos: [cx, ey + 6.6, cz - r.height * 0.46],
+            look: [cx, ey + 3.0, cz + r.height * 0.35],
+          },
+          {
+            label: `${lbl} (Left)`,
+            pos: [cx + r.width * 0.44, ey + 6.6, cz],
+            look: [cx - r.width * 0.35, ey + 3.0, cz],
+          }
+        );
+      });
     });
 
     const maxW = Math.max(...rooms.map((r) => r.x + r.width));
@@ -235,12 +301,12 @@ export default function HouseTourModal({ open, onClose }: HouseTourModalProps) {
     list.push(
       {
         label: "Top View · Floor Plan",
-        pos: [maxW / 2, Math.max(30, Math.max(maxW, maxD) * 1.45), maxD / 2 + 0.1],
+        pos: [maxW / 2, Math.max(36, Math.max(maxW, maxD) * 1.65), maxD / 2 + 0.1],
         look: [maxW / 2, 0, maxD / 2],
       },
       {
         label: "360° Overview",
-        pos: [maxW + 26, 26, maxD + 28],
+        pos: [maxW + 32, 30, maxD + 34],
         look: [maxW / 2, 4, maxD / 2],
       }
     );
@@ -286,17 +352,30 @@ export default function HouseTourModal({ open, onClose }: HouseTourModalProps) {
       return;
     }
 
-    const candidates = [
+    // Prefer true native MP4 recording (Chrome 126+, Edge, Safari)
+    const mp4Candidates = [
+      "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+      "video/mp4;codecs=avc1.42E01E",
+      "video/mp4;codecs=avc1",
+      "video/mp4",
+    ];
+    const webmCandidates = [
       "video/webm;codecs=vp9",
       "video/webm;codecs=vp8",
       "video/webm",
     ];
-    const mimeType = candidates.find((t) => MediaRecorder.isTypeSupported(t)) || "video/webm";
+    const mp4Mime = mp4Candidates.find((t) => MediaRecorder.isTypeSupported(t));
+    const mimeType =
+      mp4Mime ||
+      webmCandidates.find((t) => MediaRecorder.isTypeSupported(t)) ||
+      "video/webm";
+    const isRealMp4 = mimeType.startsWith("video/mp4");
+    const ext = isRealMp4 ? "mp4" : "webm";
 
     const stream = canvas.captureStream(30);
     const recorder = new MediaRecorder(stream, {
       mimeType,
-      videoBitsPerSecond: 2_500_000,
+      videoBitsPerSecond: 3_000_000,
     });
     const chunks: BlobPart[] = [];
 
@@ -317,7 +396,7 @@ export default function HouseTourModal({ open, onClose }: HouseTourModalProps) {
       const a = document.createElement("a");
       const safeName = projectName.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "oryn";
       a.href = url;
-      a.download = `${safeName}-house-tour.webm`;
+      a.download = `${safeName}-house-tour.${ext}`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -369,7 +448,7 @@ export default function HouseTourModal({ open, onClose }: HouseTourModalProps) {
         <Canvas
           shadows
           dpr={[1, 1.5]}
-          camera={{ fov: 62, near: 0.1, far: 400, position: [28, 13, 38] }}
+          camera={{ fov: 64, near: 0.1, far: 400, position: [34, 15, 44] }}
           gl={{ preserveDrawingBuffer: true, antialias: true, powerPreference: "high-performance" }}
           onCreated={({ gl }) => {
             glCanvasRef.current = gl.domElement;
@@ -427,15 +506,37 @@ export default function HouseTourModal({ open, onClose }: HouseTourModalProps) {
             );
           })}
 
+          {customFloors.map((cf) => {
+            const fl = floors.find((f) => f.id === (cf.floorId ?? "floor-ground"));
+            const thick = Math.max(0.12, cf.thickness || 0.35);
+            return (
+              <mesh
+                key={cf.id}
+                position={[
+                  cf.x + cf.width / 2,
+                  (fl?.elevationY ?? 0) - thick / 2 + 0.01,
+                  cf.y + cf.height / 2,
+                ]}
+                castShadow
+                receiveShadow
+              >
+                <boxGeometry args={[cf.width, thick, cf.height]} />
+                <meshStandardMaterial color={cf.color} roughness={0.68} />
+              </mesh>
+            );
+          })}
+
           {customWalls.map((w) => {
             const dx = w.x2 - w.x1;
             const dz = w.y2 - w.y1;
             const len = Math.hypot(dx, dz);
             if (len < 0.05) return null;
+            const fl = floors.find((f) => f.id === (w.floorId ?? "floor-ground"));
+            const ey = fl?.elevationY ?? 0;
             return (
               <mesh
                 key={w.id}
-                position={[(w.x1 + w.x2) / 2, w.height / 2, (w.y1 + w.y2) / 2]}
+                position={[(w.x1 + w.x2) / 2, ey + w.height / 2, (w.y1 + w.y2) / 2]}
                 rotation={[0, -Math.atan2(dz, dx), 0]}
                 castShadow
                 receiveShadow

@@ -1013,6 +1013,241 @@ export const FurnitureModel3D = memo(function FurnitureModel3D({
         );
       }
 
+      case "toilet-wall-hung":
+        return (
+          <group>
+            {/* Concealed wall cistern plate */}
+            <mesh position={[0, h * 0.85, -d / 2 + 0.06]} castShadow>
+              <boxGeometry args={[w * 0.62, 0.55, 0.08]} />
+              <meshStandardMaterial color="#d4d4d8" metalness={0.75} roughness={0.22} />
+            </mesh>
+            {/* Dual flush buttons */}
+            <mesh position={[-0.1, h * 0.85, -d / 2 + 0.11]}>
+              <boxGeometry args={[0.14, 0.22, 0.02]} />
+              <meshStandardMaterial color="#f4f4f5" metalness={0.85} roughness={0.18} />
+            </mesh>
+            <mesh position={[0.1, h * 0.85, -d / 2 + 0.11]}>
+              <boxGeometry args={[0.1, 0.22, 0.02]} />
+              <meshStandardMaterial color="#f4f4f5" metalness={0.85} roughness={0.18} />
+            </mesh>
+            {/* Floating rimless bowl */}
+            <mesh position={[0, h * 0.45, 0.08]} castShadow receiveShadow>
+              <boxGeometry args={[w * 0.82, h * 0.55, d * 0.82]} />
+              <meshStandardMaterial {...matProps} roughness={0.12} metalness={0.05} />
+            </mesh>
+            {/* Front curved rim */}
+            <mesh position={[0, h * 0.48, d * 0.34]} castShadow>
+              <cylinderGeometry args={[w * 0.4, w * 0.34, h * 0.48, 18]} />
+              <meshStandardMaterial {...matProps} roughness={0.12} metalness={0.05} />
+            </mesh>
+            {/* Soft-close seat lid */}
+            <mesh position={[0, h * 0.74, 0.12]} castShadow>
+              <boxGeometry args={[w * 0.76, 0.07, d * 0.74]} />
+              <meshStandardMaterial color="#ffffff" roughness={0.1} />
+            </mesh>
+          </group>
+        );
+
+      case "toilet-one-piece":
+        return (
+          <group>
+            {/* Seamless skirted base */}
+            <mesh position={[0, h * 0.32, 0.05]} castShadow receiveShadow>
+              <boxGeometry args={[w * 0.86, h * 0.64, d * 0.88]} />
+              <meshStandardMaterial {...matProps} roughness={0.14} />
+            </mesh>
+            {/* Rounded bowl front */}
+            <mesh position={[0, h * 0.36, d * 0.3]} castShadow>
+              <cylinderGeometry args={[w * 0.44, w * 0.4, h * 0.66, 20]} />
+              <meshStandardMaterial {...matProps} roughness={0.14} />
+            </mesh>
+            {/* Integrated low-profile cistern */}
+            <mesh position={[0, h * 0.74, -d * 0.28]} castShadow receiveShadow>
+              <boxGeometry args={[w * 0.88, h * 0.52, d * 0.38]} />
+              <meshStandardMaterial {...matProps} roughness={0.14} />
+            </mesh>
+            {/* Chrome top flush button */}
+            <mesh position={[0, h + 0.02, -d * 0.28]}>
+              <cylinderGeometry args={[0.14, 0.14, 0.05, 16]} />
+              <meshStandardMaterial color="#d4d4d8" metalness={0.9} roughness={0.15} />
+            </mesh>
+            {/* Seat cover */}
+            <mesh position={[0, h * 0.66, d * 0.14]} castShadow>
+              <cylinderGeometry args={[w * 0.42, w * 0.42, 0.08, 20]} />
+              <meshStandardMaterial color="#fcfcfa" roughness={0.12} />
+            </mesh>
+          </group>
+        );
+
+      case "toilet-traditional":
+        return (
+          <group>
+            {/* Pedestal foot */}
+            <mesh position={[0, h * 0.16, 0.1]} castShadow receiveShadow>
+              <cylinderGeometry args={[w * 0.26, w * 0.36, h * 0.32, 16]} />
+              <meshStandardMaterial {...matProps} roughness={0.2} />
+            </mesh>
+            {/* Classic bowl */}
+            <mesh position={[0, h * 0.4, 0.16]} castShadow receiveShadow>
+              <cylinderGeometry args={[w * 0.46, w * 0.3, h * 0.32, 18]} />
+              <meshStandardMaterial {...matProps} roughness={0.2} />
+            </mesh>
+            {/* Seat ring + lid */}
+            <mesh position={[0, h * 0.57, 0.16]} castShadow>
+              <cylinderGeometry args={[w * 0.44, w * 0.44, 0.09, 18]} />
+              <meshStandardMaterial color="#ebe6dd" roughness={0.25} />
+            </mesh>
+            {/* Elevated cistern tank */}
+            <mesh position={[0, h * 0.72, -d * 0.32]} castShadow receiveShadow>
+              <boxGeometry args={[w * 0.92, h * 0.54, d * 0.32]} />
+              <meshStandardMaterial {...matProps} roughness={0.2} />
+            </mesh>
+            {/* Tank crown lid */}
+            <mesh position={[0, h * 0.99, -d * 0.32]} castShadow>
+              <boxGeometry args={[w * 0.98, 0.1, d * 0.38]} />
+              <meshStandardMaterial {...matProps} roughness={0.18} />
+            </mesh>
+            {/* Side brass flush lever */}
+            <mesh position={[w * 0.48, h * 0.86, -d * 0.22]} rotation={[0, 0, -0.35]}>
+              <boxGeometry args={[0.18, 0.05, 0.05]} />
+              <meshStandardMaterial color="#e2b13c" metalness={0.92} roughness={0.2} />
+            </mesh>
+          </group>
+        );
+
+      case "pillar-classical":
+      case "pillar-column": {
+        const isGrand = item.shape === "pillar-column";
+        const rTop = Math.min(w, d) * (isGrand ? 0.32 : 0.34);
+        const rBot = Math.min(w, d) * (isGrand ? 0.42 : 0.37);
+        return (
+          <group>
+            {/* Square plinth base */}
+            <mesh position={[0, 0.28, 0]} castShadow receiveShadow>
+              <boxGeometry args={[w, 0.56, d]} />
+              <meshStandardMaterial {...matProps} />
+            </mesh>
+            {/* Base torus molding */}
+            <mesh position={[0, 0.68, 0]} castShadow>
+              <cylinderGeometry args={[rBot * 1.15, rBot * 1.25, 0.28, 24]} />
+              <meshStandardMaterial {...matProps} />
+            </mesh>
+            {/* Main shaft */}
+            <mesh position={[0, h / 2, 0]} castShadow receiveShadow>
+              <cylinderGeometry args={[rTop, rBot, h - 1.5, isGrand ? 24 : 14]} />
+              <meshStandardMaterial {...matProps} />
+            </mesh>
+            {/* Fluting ridges */}
+            {Array.from({ length: 8 }, (_, i) => {
+              const ang = (i / 8) * Math.PI * 2;
+              return (
+                <mesh
+                  key={i}
+                  position={[
+                    Math.cos(ang) * ((rTop + rBot) * 0.48),
+                    h / 2,
+                    Math.sin(ang) * ((rTop + rBot) * 0.48),
+                  ]}
+                >
+                  <boxGeometry args={[0.06, h - 1.8, 0.06]} />
+                  <meshStandardMaterial color="#dfd8cc" roughness={0.4} />
+                </mesh>
+              );
+            })}
+            {/* Capital neck */}
+            <mesh position={[0, h - 0.62, 0]} castShadow>
+              <cylinderGeometry args={[rTop * 1.32, rTop * 1.05, 0.34, 24]} />
+              <meshStandardMaterial {...matProps} />
+            </mesh>
+            {/* Capital abacus */}
+            <mesh position={[0, h - 0.24, 0]} castShadow receiveShadow>
+              <boxGeometry args={[w * 1.06, 0.48, d * 1.06]} />
+              <meshStandardMaterial {...matProps} />
+            </mesh>
+          </group>
+        );
+      }
+
+      case "pillar-modern":
+      case "pillar-square":
+        return (
+          <group>
+            {/* Optional base reveal */}
+            <mesh position={[0, 0.18, 0]} castShadow receiveShadow>
+              <boxGeometry args={[w * 1.08, 0.36, d * 1.08]} />
+              <meshStandardMaterial color="#4a4846" roughness={0.55} />
+            </mesh>
+            {/* Clean rectangular shaft */}
+            <mesh position={[0, h / 2, 0]} castShadow receiveShadow>
+              <boxGeometry args={[w * 0.88, h - 0.36, d * 0.88]} />
+              <meshStandardMaterial {...matProps} />
+            </mesh>
+            {/* Modern accent band */}
+            {item.shape === "pillar-modern" && (
+              <mesh position={[0, h * 0.52, 0]}>
+                <boxGeometry args={[w * 0.92, 0.22, d * 0.92]} />
+                <meshStandardMaterial color="#f8be38" metalness={0.85} roughness={0.25} />
+              </mesh>
+            )}
+            {/* Top collar */}
+            <mesh position={[0, h - 0.16, 0]} castShadow>
+              <boxGeometry args={[w * 1.06, 0.32, d * 1.06]} />
+              <meshStandardMaterial color="#4a4846" roughness={0.55} />
+            </mesh>
+          </group>
+        );
+
+      case "pillar-decorative":
+        return (
+          <group>
+            <mesh position={[0, 0.35, 0]} castShadow receiveShadow>
+              <boxGeometry args={[w, 0.7, d]} />
+              <meshStandardMaterial {...matProps} />
+            </mesh>
+            <mesh position={[0, 0.85, 0]} castShadow>
+              <boxGeometry args={[w * 0.9, 0.35, d * 0.9]} />
+              <meshStandardMaterial color="#d8c39e" roughness={0.35} />
+            </mesh>
+            <mesh position={[0, h / 2, 0]} castShadow receiveShadow>
+              <boxGeometry args={[w * 0.76, h - 1.9, d * 0.76]} />
+              <meshStandardMaterial {...matProps} />
+            </mesh>
+            {/* Decorative recessed trim bands */}
+            {[h * 0.28, h * 0.72].map((yPos, idx) => (
+              <mesh key={idx} position={[0, yPos, 0]}>
+                <boxGeometry args={[w * 0.84, 0.18, d * 0.84]} />
+                <meshStandardMaterial color="#e2b13c" metalness={0.78} roughness={0.28} />
+              </mesh>
+            ))}
+            <mesh position={[0, h - 0.8, 0]} castShadow>
+              <boxGeometry args={[w * 0.92, 0.36, d * 0.92]} />
+              <meshStandardMaterial color="#d8c39e" roughness={0.35} />
+            </mesh>
+            <mesh position={[0, h - 0.3, 0]} castShadow receiveShadow>
+              <boxGeometry args={[w * 1.08, 0.6, d * 1.08]} />
+              <meshStandardMaterial {...matProps} />
+            </mesh>
+          </group>
+        );
+
+      case "pillar-round":
+        return (
+          <group>
+            <mesh position={[0, 0.22, 0]} castShadow receiveShadow>
+              <cylinderGeometry args={[Math.min(w, d) * 0.48, Math.min(w, d) * 0.52, 0.44, 28]} />
+              <meshStandardMaterial {...matProps} />
+            </mesh>
+            <mesh position={[0, h / 2, 0]} castShadow receiveShadow>
+              <cylinderGeometry args={[Math.min(w, d) * 0.42, Math.min(w, d) * 0.42, h - 0.6, 28]} />
+              <meshStandardMaterial {...matProps} />
+            </mesh>
+            <mesh position={[0, h - 0.22, 0]} castShadow receiveShadow>
+              <cylinderGeometry args={[Math.min(w, d) * 0.52, Math.min(w, d) * 0.48, 0.44, 28]} />
+              <meshStandardMaterial {...matProps} />
+            </mesh>
+          </group>
+        );
+
       case "plant":
         return (
           <group>

@@ -33,6 +33,7 @@ export type EditorTool =
   | "select"
   | "wall"
   | "room"
+  | "floor"
   | "door"
   | "window"
   | "measure";
@@ -47,6 +48,7 @@ export type FurnitureCategory =
   | "electrical"
   | "decor"
   | "storage"
+  | "pillars"
   | "people"
   | "parking"
   | "staircase";
@@ -96,6 +98,9 @@ export interface FurnitureCatalogItem {
     | "vanity"
     | "mirror"
     | "toilet"
+    | "toilet-wall-hung"
+    | "toilet-one-piece"
+    | "toilet-traditional"
     | "faucet"
     | "lamp-floor"
     | "lamp-table"
@@ -129,7 +134,13 @@ export interface FurnitureCatalogItem {
     | "socket"
     | "window-blinds"
     | "curtains"
-    | "window-screen";
+    | "window-screen"
+    | "pillar-classical"
+    | "pillar-modern"
+    | "pillar-decorative"
+    | "pillar-square"
+    | "pillar-round"
+    | "pillar-column";
   modelUrl?: string;
 }
 
@@ -205,14 +216,40 @@ export interface Room {
   furniture: FurnitureItem[];
 }
 
+export interface CustomWallOpening {
+  id: string;
+  type: "door" | "window";
+  offset: number; // ft along wall from (x1, y1)
+  width: number; // ft
+  height: number; // ft
+  sillHeight: number; // ft (0 for door)
+  swing?: "inward" | "outward";
+  frameColor?: string;
+}
+
 export interface CustomWall {
   id: string;
+  floorId?: string;
   x1: number;
   y1: number;
   x2: number;
   y2: number;
   thickness: number; // inches
   height: number; // ft
+  color: string;
+  materialId: string;
+  openings?: CustomWallOpening[];
+}
+
+export interface CustomFloor {
+  id: string;
+  floorId: string;
+  name: string;
+  x: number; // ft world X
+  y: number; // ft world Y (3D Z)
+  width: number; // ft
+  height: number; // ft (depth along Y / 3D Z)
+  thickness: number; // ft
   color: string;
   materialId: string;
 }
@@ -299,6 +336,7 @@ export interface ProjectSnapshot {
   rooms: Room[];
   balconies?: Balcony[];
   customWalls: CustomWall[];
+  customFloors?: CustomFloor[];
   annotations: MeasurementAnnotation[];
   settings: ProjectSettings;
 }
@@ -318,6 +356,7 @@ export interface SavedProjectSummary {
   rooms: Room[];
   balconies?: Balcony[];
   customWalls: CustomWall[];
+  customFloors?: CustomFloor[];
   annotations: MeasurementAnnotation[];
   mergedWallPairs?: string[];
   separateWallPairs?: string[];

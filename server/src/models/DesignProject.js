@@ -2,9 +2,24 @@ import mongoose from "mongoose";
 import { roomSubSchema } from "./Room.js";
 import { projectSettingsSubSchema } from "./ProjectSettings.js";
 
+const customWallOpeningSchema = new mongoose.Schema(
+  {
+    id: { type: String, required: true },
+    type: { type: String, enum: ["door", "window"], required: true },
+    offset: { type: Number, default: 1 },
+    width: { type: Number, default: 3 },
+    height: { type: Number, default: 7 },
+    sillHeight: { type: Number, default: 0 },
+    swing: { type: String, enum: ["inward", "outward"], default: "inward" },
+    frameColor: { type: String, default: "#5C4233" },
+  },
+  { _id: false }
+);
+
 const customWallSchema = new mongoose.Schema(
   {
     id: { type: String, required: true },
+    floorId: { type: String, default: "floor-ground" },
     x1: { type: Number, required: true },
     y1: { type: Number, required: true },
     x2: { type: Number, required: true },
@@ -13,6 +28,23 @@ const customWallSchema = new mongoose.Schema(
     height: { type: Number, default: 10 },
     color: { type: String, default: "#860239" },
     materialId: { type: String, default: "paint-maroon" },
+    openings: { type: [customWallOpeningSchema], default: [] },
+  },
+  { _id: false }
+);
+
+const customFloorSchema = new mongoose.Schema(
+  {
+    id: { type: String, required: true },
+    floorId: { type: String, default: "floor-ground" },
+    name: { type: String, default: "Floor Slab" },
+    x: { type: Number, required: true },
+    y: { type: Number, required: true },
+    width: { type: Number, required: true },
+    height: { type: Number, required: true },
+    thickness: { type: Number, default: 0.4 },
+    color: { type: String, default: "#C9BFB2" },
+    materialId: { type: String, default: "concrete-smooth" },
   },
   { _id: false }
 );
@@ -99,6 +131,10 @@ const designProjectSchema = new mongoose.Schema(
     },
     customWalls: {
       type: [customWallSchema],
+      default: [],
+    },
+    customFloors: {
+      type: [customFloorSchema],
       default: [],
     },
     annotations: {

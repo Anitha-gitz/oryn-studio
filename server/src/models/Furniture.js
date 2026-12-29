@@ -30,6 +30,7 @@ const furnitureSchema = new mongoose.Schema(
         "electrical",
         "decor",
         "storage",
+        "pillars",
         "people",
         "parking",
         "staircase",

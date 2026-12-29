@@ -34,12 +34,22 @@ export default function ContextualInspector({
 }: ContextualInspectorProps) {
   const {
     rooms,
+    customWalls,
+    customFloors,
+    cameraLocked,
+    toggleCameraLocked,
     selectedElementId,
     selectedElementIds,
     updateFurniture,
     deleteFurniture,
     duplicateSelectedFurniture,
     toggleLockSelected,
+    addCustomWallOpening,
+    deleteCustomWallOpening,
+    updateCustomWall,
+    deleteCustomWall,
+    updateCustomFloor,
+    deleteCustomFloor,
   } = useEditorStore();
 
   const [openSection, setOpenSection] = useState<string>("rotate");
@@ -85,6 +95,10 @@ export default function ContextualInspector({
     selectedItems.length === 1
       ? selectedItems[0]
       : allFurniture.find((f) => f.id === selectedElementId) ?? null;
+  const selectedWall =
+    customWalls.find((w) => w.id === selectedElementId) ?? null;
+  const selectedFloor =
+    customFloors.find((f) => f.id === selectedElementId) ?? null;
 
   // Smart positioning clamped strictly inside the visible browser viewport
   const maxPopupH = Math.max(260, window.innerHeight - 96);
@@ -149,16 +163,35 @@ export default function ContextualInspector({
             ? `${selectedItems.length} Objects Selected`
             : singleFurn
               ? singleFurn.name
-              : "Inspector"}
+              : selectedWall
+                ? "Drawn Wall"
+                : selectedFloor
+                  ? selectedFloor.name
+                  : "Inspector"}
         </span>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close contextual inspector"
-          className="rounded p-1 text-white/55 hover:bg-white/10 hover:text-white"
-        >
-          <X size={13} />
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={toggleCameraLocked}
+            title={cameraLocked ? "Unlock 3D Camera View" : "Lock 3D Camera View"}
+            aria-label={cameraLocked ? "Unlock 3D Camera View" : "Lock 3D Camera View"}
+            className={`rounded p-1 transition ${
+              cameraLocked
+                ? "bg-[#f8be38] text-[#21151B]"
+                : "text-white/55 hover:bg-white/10 hover:text-[#f8be38]"
+            }`}
+          >
+            {cameraLocked ? <Lock size={12} /> : <Unlock size={12} />}
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close contextual inspector"
+            className="rounded p-1 text-white/55 hover:bg-white/10 hover:text-white"
+          >
+            <X size={13} />
+          </button>
+        </div>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y [scrollbar-color:#7a606c_transparent] [scrollbar-width:thin]">
@@ -534,6 +567,215 @@ export default function ContextualInspector({
                 </div>
               )}
             </div>
+          </div>
+        ) : selectedWall ? (
+          <div className="space-y-3 p-3 text-[10px]">
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="text-[9px] text-white/55">Height (ft)</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="2"
+                  value={selectedWall.height}
+                  onChange={(e) =>
+                    updateCustomWall(selectedWall.id, {
+                      height: Math.max(2, Number(e.target.value) || 10),
+                    })
+                  }
+                  className="w-full rounded border border-white/15 bg-[#160e12] px-1.5 py-1 text-[10px] text-white outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-[9px] text-white/55">Thickness (in)</label>
+                <input
+                  type="number"
+                  step="1"
+                  min="2"
+                  max="24"
+                  value={selectedWall.thickness}
+                  onChange={(e) =>
+                    updateCustomWall(selectedWall.id, {
+                      thickness: Math.max(2, Number(e.target.value) || 6),
+                    })
+                  }
+                  className="w-full rounded border border-white/15 bg-[#160e12] px-1.5 py-1 text-[10px] text-white outline-none"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="mb-1 block text-[9px] text-white/55">Wall Color</label>
+              <CustomColorPicker
+                color={selectedWall.color}
+                onChange={(color) =>
+                  updateCustomWall(selectedWall.id, { color })
+                }
+              />
+            </div>
+            <div className="space-y-1.5 border-t border-white/10 pt-2.5">
+              <p className="text-[10px] font-semibold text-[#BFD8EF]">
+                Doors & Windows on Wall
+              </p>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const len = Math.hypot(
+                      selectedWall.x2 - selectedWall.x1,
+                      selectedWall.y2 - selectedWall.y1
+                    );
+                    const w = Math.min(3, Math.max(1.5, len - 0.5));
+                    addCustomWallOpening(selectedWall.id, {
+                      type: "door",
+                      offset: Math.max(0, Number(((len - w) / 2).toFixed(2))),
+                      width: w,
+                      height: 7,
+                      sillHeight: 0,
+                      swing: "inward",
+                      frameColor: "#5C4233",
+                    });
+                  }}
+                  className="rounded border border-white/15 bg-[#860239]/60 py-1 text-[10px] font-medium hover:bg-[#860239]"
+                >
+                  + Add Door
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const len = Math.hypot(
+                      selectedWall.x2 - selectedWall.x1,
+                      selectedWall.y2 - selectedWall.y1
+                    );
+                    const w = Math.min(4, Math.max(1.5, len - 0.5));
+                    addCustomWallOpening(selectedWall.id, {
+                      type: "window",
+                      offset: Math.max(0, Number(((len - w) / 2).toFixed(2))),
+                      width: w,
+                      height: 4.5,
+                      sillHeight: 2.8,
+                      frameColor: "#3D3236",
+                    });
+                  }}
+                  className="rounded border border-white/15 bg-[#67b3ff]/25 py-1 text-[10px] font-medium text-[#DCEBFA] hover:bg-[#67b3ff]/40"
+                >
+                  + Add Window
+                </button>
+              </div>
+              {(selectedWall.openings ?? []).length > 0 && (
+                <div className="space-y-1 pt-1">
+                  {(selectedWall.openings ?? []).map((op) => (
+                    <div
+                      key={op.id}
+                      className="flex items-center justify-between rounded border border-white/10 bg-white/[0.03] px-2 py-1"
+                    >
+                      <span className="capitalize text-white/80">
+                        {op.type} ({op.width}×{op.height} ft)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          deleteCustomWallOpening(selectedWall.id, op.id)
+                        }
+                        className="text-red-300 hover:text-red-200"
+                        title="Remove opening"
+                      >
+                        <Trash2 size={11} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                deleteCustomWall(selectedWall.id);
+                onClose();
+              }}
+              className="flex w-full items-center justify-center gap-1 rounded border border-red-400/25 bg-red-950/30 py-1.5 text-[10px] text-red-300 hover:bg-red-900/40"
+            >
+              <Trash2 size={11} /> Delete Wall
+            </button>
+          </div>
+        ) : selectedFloor ? (
+          <div className="space-y-3 p-3 text-[10px]">
+            <div>
+              <label className="text-[9px] text-white/55">Floor Name</label>
+              <input
+                type="text"
+                value={selectedFloor.name}
+                onChange={(e) =>
+                  updateCustomFloor(selectedFloor.id, { name: e.target.value })
+                }
+                className="w-full rounded border border-white/15 bg-[#160e12] px-2 py-1 text-[10px] text-white outline-none"
+              />
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              <div>
+                <label className="text-[9px] text-white/55">Width</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="1"
+                  value={selectedFloor.width}
+                  onChange={(e) =>
+                    updateCustomFloor(selectedFloor.id, {
+                      width: Math.max(1, Number(e.target.value) || 1),
+                    })
+                  }
+                  className="w-full rounded border border-white/15 bg-[#160e12] px-1.5 py-1 text-[10px] text-white outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-[9px] text-white/55">Depth</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="1"
+                  value={selectedFloor.height}
+                  onChange={(e) =>
+                    updateCustomFloor(selectedFloor.id, {
+                      height: Math.max(1, Number(e.target.value) || 1),
+                    })
+                  }
+                  className="w-full rounded border border-white/15 bg-[#160e12] px-1.5 py-1 text-[10px] text-white outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-[9px] text-white/55">Thick</label>
+                <input
+                  type="number"
+                  step="0.1"
+                  min="0.1"
+                  value={selectedFloor.thickness}
+                  onChange={(e) =>
+                    updateCustomFloor(selectedFloor.id, {
+                      thickness: Math.max(0.1, Number(e.target.value) || 0.4),
+                    })
+                  }
+                  className="w-full rounded border border-white/15 bg-[#160e12] px-1.5 py-1 text-[10px] text-white outline-none"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="mb-1 block text-[9px] text-white/55">Floor Color</label>
+              <CustomColorPicker
+                color={selectedFloor.color}
+                onChange={(color) =>
+                  updateCustomFloor(selectedFloor.id, { color })
+                }
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                deleteCustomFloor(selectedFloor.id);
+                onClose();
+              }}
+              className="flex w-full items-center justify-center gap-1 rounded border border-red-400/25 bg-red-950/30 py-1.5 text-[10px] text-red-300 hover:bg-red-900/40"
+            >
+              <Trash2 size={11} /> Delete Floor Slab
+            </button>
           </div>
         ) : (
           <div className="p-1">

@@ -28,6 +28,7 @@ const DesignCanvas = ({ stageRef }: DesignCanvasProps) => {
     balconies,
     activeFloorId,
     customWalls,
+    customFloors,
     annotations,
     settings,
     selectedElementIds,
@@ -38,6 +39,9 @@ const DesignCanvas = ({ stageRef }: DesignCanvasProps) => {
     updateBalcony,
     addCustomWall,
     updateCustomWall,
+    addCustomWallOpening,
+    addCustomFloor,
+    updateCustomFloor,
     addAnnotation,
     addFurniture,
     addDoor,
@@ -147,33 +151,55 @@ const DesignCanvas = ({ stageRef }: DesignCanvasProps) => {
   };
 
   const handleStageMouseDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
-    if (activeTool === "wall" || activeTool === "measure") {
+    if (activeTool === "wall" || activeTool === "measure" || activeTool === "floor") {
       const pt = getPointerFeet();
       if (!pt) return;
       if (!draftStart) {
         setDraftStart(pt);
         setDraftCursor(pt);
       } else {
-        const dist = Math.hypot(pt.x - draftStart.x, pt.y - draftStart.y);
-        if (dist > 0.4) {
-          if (activeTool === "wall") {
-            addCustomWall({
-              x1: draftStart.x,
-              y1: draftStart.y,
-              x2: pt.x,
-              y2: pt.y,
-              thickness: 6,
-              height: 10,
-              color: "#E9E3DB",
-              materialId: "paint-cream",
+        if (activeTool === "floor") {
+          const x = Math.min(draftStart.x, pt.x);
+          const y = Math.min(draftStart.y, pt.y);
+          const width = Math.abs(pt.x - draftStart.x);
+          const height = Math.abs(pt.y - draftStart.y);
+          if (width > 0.5 && height > 0.5) {
+            addCustomFloor({
+              floorId: activeFloorId,
+              name: `Floor Slab ${customFloors.length + 1}`,
+              x: Number(x.toFixed(2)),
+              y: Number(y.toFixed(2)),
+              width: Number(width.toFixed(2)),
+              height: Number(height.toFixed(2)),
+              thickness: 0.4,
+              color: "#CFC7BD",
+              materialId: "concrete-smooth",
             });
-          } else {
-            addAnnotation({
-              x1: draftStart.x,
-              y1: draftStart.y,
-              x2: pt.x,
-              y2: pt.y,
-            });
+          }
+        } else {
+          const dist = Math.hypot(pt.x - draftStart.x, pt.y - draftStart.y);
+          if (dist > 0.4) {
+            if (activeTool === "wall") {
+              addCustomWall({
+                floorId: activeFloorId,
+                x1: draftStart.x,
+                y1: draftStart.y,
+                x2: pt.x,
+                y2: pt.y,
+                thickness: 6,
+                height: 10,
+                color: "#E9E3DB",
+                materialId: "paint-cream",
+                openings: [],
+              });
+            } else {
+              addAnnotation({
+                x1: draftStart.x,
+                y1: draftStart.y,
+                x2: pt.x,
+                y2: pt.y,
+              });
+            }
           }
         }
         setDraftStart(null);
@@ -253,8 +279,21 @@ const DesignCanvas = ({ stageRef }: DesignCanvasProps) => {
         rotation={item.rotation}
         draggable={canDrag}
         dragBoundFunc={(pos) => {
-          // Allow parking, outdoor stairs & outdoor AC units to move outside room
+          // Allow parking, outdoor stairs, outdoor AC units & items dragged onto balconies
+          const floorBalconies = balconies.filter(
+            (b) => (b.floorId ?? "floor-ground") === activeFloorId
+          );
+          const worldFtX = (pos.x - ORIGIN_X) / SCALE;
+          const worldFtY = (pos.y - ORIGIN_Y) / SCALE;
+          const overBalcony = floorBalconies.some(
+            (b) =>
+              worldFtX >= b.x - 0.5 &&
+              worldFtX <= b.x + b.width + 0.5 &&
+              worldFtY >= b.y - 0.5 &&
+              worldFtY <= b.y + b.depth + 0.5
+          );
           if (
+            overBalcony ||
             item.category === "parking" ||
             item.placement === "outdoor" ||
             item.shape === "ac-outdoor"
@@ -358,9 +397,13 @@ const DesignCanvas = ({ stageRef }: DesignCanvasProps) => {
         <span className="text-[10px] text-[#BFD8EF]">
           · {activeTool === "wall"
             ? "Click start & end to draw wall"
-            : activeTool === "measure"
-              ? "Click two points to measure"
-              : `${rooms.length} room${rooms.length === 1 ? "" : "s"}`}
+            : activeTool === "floor"
+              ? "Click two corners to draw floor slab"
+              : activeTool === "measure"
+                ? "Click two points to measure"
+                : activeTool === "door" || activeTool === "window"
+                  ? `Click a wall to place ${activeTool}`
+                  : `${visibleRooms.length} room${visibleRooms.length === 1 ? "" : "s"}`}
         </span>
       </div>
 
@@ -385,6 +428,65 @@ const DesignCanvas = ({ stageRef }: DesignCanvasProps) => {
               fill={theme === "light" ? "#FAF8F5" : "#2a2126"}
             />
             {gridLines}
+
+            {/* Drawable Custom Floors on active floor */}
+            {customFloors
+              .filter((cf) => (cf.floorId ?? "floor-ground") === activeFloorId)
+              .map((cf) => {
+                const fx = ORIGIN_X + cf.x * SCALE;
+                const fy = ORIGIN_Y + cf.y * SCALE;
+                const fw = cf.width * SCALE;
+                const fh = cf.height * SCALE;
+                const isSel = selectedElementIds.includes(cf.id);
+                return (
+                  <Group
+                    key={cf.id}
+                    x={fx}
+                    y={fy}
+                    draggable={activeTool === "select"}
+                    onClick={(e) => {
+                      e.cancelBubble = true;
+                      setSelectedElement(cf.id, e.evt.shiftKey || e.evt.ctrlKey || e.evt.metaKey);
+                    }}
+                    onDragEnd={(e) => {
+                      const nextX = snapValue(
+                        (e.target.x() - ORIGIN_X) / SCALE,
+                        settings.gridSize / 2,
+                        settings.snapToGrid
+                      );
+                      const nextY = snapValue(
+                        (e.target.y() - ORIGIN_Y) / SCALE,
+                        settings.gridSize / 2,
+                        settings.snapToGrid
+                      );
+                      updateCustomFloor(cf.id, { x: nextX, y: nextY });
+                    }}
+                  >
+                    <Rect
+                      width={fw}
+                      height={fh}
+                      fill={cf.color}
+                      opacity={0.72}
+                      stroke={isSel ? "#f8be38" : "#6b5f56"}
+                      strokeWidth={isSel ? 2.5 : 1.5}
+                      dash={[4, 3]}
+                      cornerRadius={2}
+                    />
+                    <Text
+                      width={fw}
+                      height={fh}
+                      text={`${cf.name}\n${formatLength(cf.width, settings.unit)} × ${formatLength(cf.height, settings.unit)}`}
+                      align="center"
+                      verticalAlign="middle"
+                      fontSize={9}
+                      fontStyle="600"
+                      fill="#21151B"
+                      opacity={0.62}
+                      listening={false}
+                    />
+                  </Group>
+                );
+              })}
 
             {/* Rooms on active floor */}
             {settings.layers.rooms &&
@@ -691,65 +793,175 @@ const DesignCanvas = ({ stageRef }: DesignCanvasProps) => {
                 );
               })}
 
-            {/* Custom Walls (selectable & draggable in 2D, synced to 3D) */}
+            {/* Custom Walls (floor-filtered, selectable, draggable, supports doors & windows) */}
             {settings.layers.walls &&
-              customWalls.map((wall) => {
-                const isSel = selectedElementIds.includes(wall.id);
-                return (
-                  <Group
-                    key={wall.id}
-                    draggable={activeTool === "select"}
-                    onClick={(e) => {
-                      e.cancelBubble = true;
-                      setSelectedElement(wall.id, e.evt.shiftKey || e.evt.ctrlKey || e.evt.metaKey);
-                    }}
-                    onDragEnd={(e) => {
-                      const dx = snapValue(
-                        e.target.x() / SCALE,
-                        settings.gridSize / 2,
-                        settings.snapToGrid
-                      );
-                      const dy = snapValue(
-                        e.target.y() / SCALE,
-                        settings.gridSize / 2,
-                        settings.snapToGrid
-                      );
-                      e.target.position({ x: 0, y: 0 });
-                      if (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01) {
-                        updateCustomWall(wall.id, {
-                          x1: Number((wall.x1 + dx).toFixed(2)),
-                          y1: Number((wall.y1 + dy).toFixed(2)),
-                          x2: Number((wall.x2 + dx).toFixed(2)),
-                          y2: Number((wall.y2 + dy).toFixed(2)),
-                        });
-                      }
-                    }}
-                  >
-                    <Line
-                      points={[
-                        ORIGIN_X + wall.x1 * SCALE,
-                        ORIGIN_Y + wall.y1 * SCALE,
-                        ORIGIN_X + wall.x2 * SCALE,
-                        ORIGIN_Y + wall.y2 * SCALE,
-                      ]}
-                      stroke={isSel ? "#f8be38" : wall.color === "#E9E3DB" ? "#BFD8EF" : wall.color}
-                      strokeWidth={Math.max(4, (wall.thickness / 12) * SCALE)}
-                      lineCap="square"
-                    />
-                    {/* Wider hit target for effortless selection */}
-                    <Line
-                      points={[
-                        ORIGIN_X + wall.x1 * SCALE,
-                        ORIGIN_Y + wall.y1 * SCALE,
-                        ORIGIN_X + wall.x2 * SCALE,
-                        ORIGIN_Y + wall.y2 * SCALE,
-                      ]}
-                      stroke="transparent"
-                      strokeWidth={18}
-                    />
-                  </Group>
-                );
-              })}
+              customWalls
+                .filter(
+                  (wall) => (wall.floorId ?? "floor-ground") === activeFloorId
+                )
+                .map((wall) => {
+                  const isSel = selectedElementIds.includes(wall.id);
+                  const dx = wall.x2 - wall.x1;
+                  const dy = wall.y2 - wall.y1;
+                  const len = Math.hypot(dx, dy);
+                  const angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
+                  const thickPx = Math.max(4, (wall.thickness / 12) * SCALE);
+                  return (
+                    <Group
+                      key={wall.id}
+                      draggable={activeTool === "select"}
+                      onClick={(e) => {
+                        e.cancelBubble = true;
+                        if (
+                          (activeTool === "door" || activeTool === "window") &&
+                          len > 1
+                        ) {
+                          const pt = getPointerFeet();
+                          if (pt) {
+                            const t = Math.max(
+                              0,
+                              Math.min(
+                                1,
+                                ((pt.x - wall.x1) * dx + (pt.y - wall.y1) * dy) /
+                                  (len * len)
+                              )
+                            );
+                            const opW = activeTool === "door" ? 3 : 4;
+                            const offset = Math.max(
+                              0,
+                              Math.min(
+                                Math.max(0, len - opW),
+                                Number((t * len - opW / 2).toFixed(2))
+                              )
+                            );
+                            addCustomWallOpening(wall.id, {
+                              type: activeTool,
+                              offset,
+                              width: Math.min(opW, len - 0.2),
+                              height: activeTool === "door" ? 7 : 4.5,
+                              sillHeight: activeTool === "door" ? 0 : 2.8,
+                              swing: "inward",
+                              frameColor:
+                                activeTool === "door" ? "#5C4233" : "#3D3236",
+                            });
+                            return;
+                          }
+                        }
+                        setSelectedElement(
+                          wall.id,
+                          e.evt.shiftKey || e.evt.ctrlKey || e.evt.metaKey
+                        );
+                      }}
+                      onDragEnd={(e) => {
+                        const shiftX = snapValue(
+                          e.target.x() / SCALE,
+                          settings.gridSize / 2,
+                          settings.snapToGrid
+                        );
+                        const shiftY = snapValue(
+                          e.target.y() / SCALE,
+                          settings.gridSize / 2,
+                          settings.snapToGrid
+                        );
+                        e.target.position({ x: 0, y: 0 });
+                        if (Math.abs(shiftX) > 0.01 || Math.abs(shiftY) > 0.01) {
+                          updateCustomWall(wall.id, {
+                            x1: Number((wall.x1 + shiftX).toFixed(2)),
+                            y1: Number((wall.y1 + shiftY).toFixed(2)),
+                            x2: Number((wall.x2 + shiftX).toFixed(2)),
+                            y2: Number((wall.y2 + shiftY).toFixed(2)),
+                          });
+                        }
+                      }}
+                    >
+                      <Line
+                        points={[
+                          ORIGIN_X + wall.x1 * SCALE,
+                          ORIGIN_Y + wall.y1 * SCALE,
+                          ORIGIN_X + wall.x2 * SCALE,
+                          ORIGIN_Y + wall.y2 * SCALE,
+                        ]}
+                        stroke={
+                          isSel
+                            ? "#f8be38"
+                            : wall.color === "#E9E3DB"
+                              ? "#BFD8EF"
+                              : wall.color
+                        }
+                        strokeWidth={thickPx}
+                        lineCap="square"
+                      />
+                      {/* Render doors & windows on drawable walls */}
+                      {settings.layers.openings &&
+                        (wall.openings ?? []).map((op) => {
+                          const ox = ORIGIN_X + wall.x1 * SCALE;
+                          const oy = ORIGIN_Y + wall.y1 * SCALE;
+                          const offPx = op.offset * SCALE;
+                          const wPx = op.width * SCALE;
+                          return (
+                            <Group
+                              key={op.id}
+                              x={ox}
+                              y={oy}
+                              rotation={angleDeg}
+                              listening={false}
+                            >
+                              <Line
+                                points={[offPx, 0, offPx + wPx, 0]}
+                                stroke={theme === "light" ? "#FAF8F5" : "#2a2126"}
+                                strokeWidth={thickPx + 2}
+                              />
+                              {op.type === "window" ? (
+                                <>
+                                  <Line
+                                    points={[offPx, -3, offPx + wPx, -3]}
+                                    stroke="#67b3ff"
+                                    strokeWidth={2.5}
+                                  />
+                                  <Line
+                                    points={[offPx, 3, offPx + wPx, 3]}
+                                    stroke="#67b3ff"
+                                    strokeWidth={2.5}
+                                  />
+                                </>
+                              ) : (
+                                <>
+                                  <Line
+                                    points={[offPx, 0, offPx, wPx]}
+                                    stroke="#ad084d"
+                                    strokeWidth={2.5}
+                                  />
+                                  <Line
+                                    points={Array.from({ length: 13 }, (_, i) => {
+                                      const ang = ((Math.PI / 2) * (12 - i)) / 12;
+                                      return [
+                                        offPx + Math.cos(ang) * wPx,
+                                        Math.sin(ang) * wPx,
+                                      ];
+                                    }).flat()}
+                                    stroke="#ad084d"
+                                    strokeWidth={1.1}
+                                    dash={[3, 3]}
+                                  />
+                                </>
+                              )}
+                            </Group>
+                          );
+                        })}
+                      {/* Wider hit target for effortless selection */}
+                      <Line
+                        points={[
+                          ORIGIN_X + wall.x1 * SCALE,
+                          ORIGIN_Y + wall.y1 * SCALE,
+                          ORIGIN_X + wall.x2 * SCALE,
+                          ORIGIN_Y + wall.y2 * SCALE,
+                        ]}
+                        stroke="transparent"
+                        strokeWidth={18}
+                      />
+                    </Group>
+                  );
+                })}
 
             {/* Measurement Annotations */}
             {settings.layers.dimensions &&
@@ -783,8 +995,33 @@ const DesignCanvas = ({ stageRef }: DesignCanvasProps) => {
                 );
               })}
 
-            {/* Live draft preview line for Wall / Measure tools */}
-            {draftStart && draftCursor && (
+            {/* Live draft preview for Wall / Measure / Floor tools */}
+            {draftStart && draftCursor && activeTool === "floor" && (
+              <Group listening={false}>
+                <Rect
+                  x={ORIGIN_X + Math.min(draftStart.x, draftCursor.x) * SCALE}
+                  y={ORIGIN_Y + Math.min(draftStart.y, draftCursor.y) * SCALE}
+                  width={Math.abs(draftCursor.x - draftStart.x) * SCALE}
+                  height={Math.abs(draftCursor.y - draftStart.y) * SCALE}
+                  fill="#67b3ff"
+                  opacity={0.22}
+                  stroke="#67b3ff"
+                  strokeWidth={2}
+                  dash={[6, 4]}
+                />
+                <Text
+                  x={ORIGIN_X + Math.min(draftStart.x, draftCursor.x) * SCALE}
+                  y={ORIGIN_Y + Math.min(draftStart.y, draftCursor.y) * SCALE - 18}
+                  width={Math.max(80, Math.abs(draftCursor.x - draftStart.x) * SCALE)}
+                  align="center"
+                  text={`${formatLength(Math.abs(draftCursor.x - draftStart.x), settings.unit)} × ${formatLength(Math.abs(draftCursor.y - draftStart.y), settings.unit)}`}
+                  fontSize={10}
+                  fill="#67b3ff"
+                  fontStyle="700"
+                />
+              </Group>
+            )}
+            {draftStart && draftCursor && activeTool !== "floor" && (
               <Group listening={false}>
                 <Line
                   points={[

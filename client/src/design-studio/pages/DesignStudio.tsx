@@ -32,6 +32,9 @@ import {
   Play,
   Maximize2,
   Minimize2,
+  Square,
+  DoorOpen,
+  Grid2x2,
 } from "lucide-react";
 import HelpGuideModal from "../components/HelpGuideModal";
 import RotateDeviceModal from "../components/RotateDeviceModal";
@@ -66,6 +69,7 @@ const DesignStudio = () => {
     rooms,
     balconies,
     customWalls,
+    customFloors,
     annotations,
     mergedWallPairs,
     separateWallPairs,
@@ -91,6 +95,7 @@ const DesignStudio = () => {
     updateFurniture,
     moveRoomBy,
     deleteCustomWall,
+    deleteCustomFloor,
     pendingWallMerge,
     resolvePendingWallMerge,
     loadProjectData,
@@ -245,6 +250,7 @@ const DesignStudio = () => {
             projectName: `${res.project.name} (Shared)`,
             rooms: res.project.rooms,
             customWalls: res.project.customWalls,
+            customFloors: res.project.customFloors,
             annotations: res.project.annotations,
             settings: res.project.settings as never,
           });
@@ -296,6 +302,7 @@ const DesignStudio = () => {
           deleteFurniture(selectedElementId);
           deleteOpening(selectedElementId);
           deleteCustomWall(selectedElementId);
+          deleteCustomFloor(selectedElementId);
         }
       } else if (
         ["arrowup", "arrowdown", "arrowleft", "arrowright"].includes(
@@ -391,6 +398,7 @@ const DesignStudio = () => {
         rooms,
         balconies,
         customWalls,
+        customFloors,
         annotations,
         mergedWallPairs,
         separateWallPairs,
@@ -439,6 +447,9 @@ const DesignStudio = () => {
   const tools: { id: EditorTool; label: string; icon: typeof MousePointer2 }[] = [
     { id: "select", label: "Select", icon: MousePointer2 },
     { id: "wall", label: "Draw Wall", icon: PenTool },
+    { id: "floor", label: "Draw Floor", icon: Square },
+    { id: "door", label: "Door", icon: DoorOpen },
+    { id: "window", label: "Window", icon: Grid2x2 },
     { id: "measure", label: "Measure", icon: Ruler },
   ];
 
@@ -697,6 +708,7 @@ const DesignStudio = () => {
                 deleteOpening(selectedElementId);
                 deleteBalcony(selectedElementId);
                 deleteCustomWall(selectedElementId);
+                deleteCustomFloor(selectedElementId);
               }
             }}
             title="Delete selected"

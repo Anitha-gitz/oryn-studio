@@ -20,6 +20,8 @@ import {
   Focus,
   Scan,
   Crosshair,
+  Lock,
+  Unlock,
 } from "lucide-react";
 import type { CameraPreset, LightingPreset, WallSide } from "../types/design.types";
 import { getDragPayload } from "../utils/dragPayload";
@@ -43,6 +45,7 @@ function CameraController({
   const { camera } = useThree();
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
   const cameraPreset = useEditorStore((s) => s.cameraPreset);
+  const cameraLocked = useEditorStore((s) => s.cameraLocked);
   const resetTrigger = useEditorStore((s) => s.cameraResetTrigger);
   const fitRoomTrigger = useEditorStore((s) => s.fitRoomTrigger);
   const zoomSelectedTrigger = useEditorStore((s) => s.zoomSelectedTrigger);
@@ -165,7 +168,7 @@ function CameraController({
     <OrbitControls
       ref={controlsRef}
       makeDefault
-      enabled={!gizmoDragging}
+      enabled={!gizmoDragging && !cameraLocked}
       enableDamping
       dampingFactor={0.07}
       maxPolarAngle={cameraPreset === "walkthrough" ? Math.PI * 0.75 : Math.PI * 0.495}
@@ -196,6 +199,7 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
     balconies,
     room: activeRoom,
     customWalls,
+    customFloors,
     selectedElementId,
     selectedElementIds,
     editingObjectId3D,
@@ -213,6 +217,8 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
     addWindow,
     settings,
     cameraPreset,
+    cameraLocked,
+    toggleCameraLocked,
     setCameraPreset,
     triggerCameraReset,
     recenterBuilding,
@@ -246,8 +252,20 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
         const cz = hit.z - directDrag.offsetZ;
         const nextX = Number((cx - room.x - item.width / 2).toFixed(2));
         const nextY = Number((cz - room.y - item.height / 2).toFixed(2));
-        // Vehicles, outdoor stairs & outdoor condensers may move freely outside
+        // Vehicles, outdoor stairs, outdoor condensers & items over a balcony may move freely outside room bounds
+        const itemWorldCx = hit.x - directDrag.offsetX;
+        const itemWorldCz = hit.z - directDrag.offsetZ;
+        const roomFloorId = room.floorId ?? "floor-ground";
+        const isOverBalcony = state.balconies.some(
+          (b) =>
+            (b.floorId ?? "floor-ground") === roomFloorId &&
+            itemWorldCx >= b.x - 0.5 &&
+            itemWorldCx <= b.x + b.width + 0.5 &&
+            itemWorldCz >= b.y - 0.5 &&
+            itemWorldCz <= b.y + b.depth + 0.5
+        );
         const allowOutside =
+          isOverBalcony ||
           item.category === "parking" ||
           item.placement === "outdoor" ||
           item.shape === "ac-outdoor";
@@ -740,36 +758,209 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
           />
         )}
 
-        {settings.layers.walls &&
-          customWalls.map((wall) => {
-            const dx = wall.x2 - wall.x1;
-            const dz = wall.y2 - wall.y1;
-            const len = Math.sqrt(dx * dx + dz * dz);
-            if (len < 0.05) return null;
-            const angle = Math.atan2(dz, dx);
-            const midX = (wall.x1 + wall.x2) / 2;
-            const midZ = (wall.y1 + wall.y2) / 2;
-            const thick = Math.max(0.25, wall.thickness / 12);
+        {/* Drawable Custom Floor Slabs */}
+        {customFloors
+          .filter(
+            (cf) =>
+              showAllFloors3D || (cf.floorId ?? "floor-ground") === activeFloorId
+          )
+          .map((cf) => {
+            const fl = floors.find((f) => f.id === (cf.floorId ?? "floor-ground"));
+            const ey = fl?.elevationY ?? 0;
+            const thick = Math.max(0.12, cf.thickness || 0.35);
+            const isSel = selectedElementIds.includes(cf.id);
             return (
               <mesh
-                key={wall.id}
-                position={[midX, wall.height / 2, midZ]}
-                rotation={[0, -angle, 0]}
+                key={cf.id}
+                position={[
+                  cf.x + cf.width / 2,
+                  ey - thick / 2 + 0.01,
+                  cf.y + cf.height / 2,
+                ]}
                 castShadow
                 receiveShadow
                 onClick={(e) => {
                   e.stopPropagation();
-                  setSelectedElement(wall.id);
+                  setSelectedElement(cf.id, e.shiftKey);
                 }}
               >
-                <boxGeometry args={[len, wall.height, thick]} />
+                <boxGeometry args={[cf.width, thick, cf.height]} />
                 <meshStandardMaterial
-                  color={selectedElementIds.includes(wall.id) ? "#f8be38" : wall.color}
-                  roughness={0.8}
+                  color={isSel ? "#f8be38" : cf.color}
+                  roughness={0.68}
+                  metalness={0.04}
                 />
               </mesh>
             );
           })}
+
+        {settings.layers.walls &&
+          customWalls
+            .filter(
+              (wall) =>
+                showAllFloors3D ||
+                (wall.floorId ?? "floor-ground") === activeFloorId
+            )
+            .map((wall) => {
+              const dx = wall.x2 - wall.x1;
+              const dz = wall.y2 - wall.y1;
+              const len = Math.sqrt(dx * dx + dz * dz);
+              if (len < 0.05) return null;
+              const angle = Math.atan2(dz, dx);
+              const thick = Math.max(0.25, wall.thickness / 12);
+              const fl = floors.find(
+                (f) => f.id === (wall.floorId ?? "floor-ground")
+              );
+              const ey = fl?.elevationY ?? 0;
+              const isSel = selectedElementIds.includes(wall.id);
+              const wallCol = isSel ? "#f8be38" : wall.color;
+
+              const openings = [...(wall.openings ?? [])]
+                .filter((o) => o.width > 0.2)
+                .map((o) => ({
+                  ...o,
+                  start: Math.max(0, Math.min(len - 0.1, o.offset)),
+                  end: Math.max(0.1, Math.min(len, o.offset + o.width)),
+                }))
+                .sort((a, b) => a.start - b.start);
+
+              if (!openings.length) {
+                return (
+                  <mesh
+                    key={wall.id}
+                    position={[(wall.x1 + wall.x2) / 2, ey + wall.height / 2, (wall.y1 + wall.y2) / 2]}
+                    rotation={[0, -angle, 0]}
+                    castShadow
+                    receiveShadow
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedElement(wall.id);
+                    }}
+                  >
+                    <boxGeometry args={[len, wall.height, thick]} />
+                    <meshStandardMaterial color={wallCol} roughness={0.8} />
+                  </mesh>
+                );
+              }
+
+              // Build wall segments with real door & window cutouts
+              const segments: React.ReactNode[] = [];
+              let cursor = 0;
+              openings.forEach((op, idx) => {
+                if (op.start > cursor + 0.05) {
+                  const segLen = op.start - cursor;
+                  segments.push(
+                    <mesh
+                      key={`seg-${idx}`}
+                      position={[cursor + segLen / 2, wall.height / 2, 0]}
+                      castShadow
+                      receiveShadow
+                    >
+                      <boxGeometry args={[segLen, wall.height, thick]} />
+                      <meshStandardMaterial color={wallCol} roughness={0.8} />
+                    </mesh>
+                  );
+                }
+                const opLen = Math.max(0.2, op.end - op.start);
+                const opCenter = op.start + opLen / 2;
+                const opH = Math.min(wall.height - 0.2, op.height || (op.type === "door" ? 7 : 4.5));
+                const sill = op.type === "door" ? 0 : Math.max(0, op.sillHeight ?? 2.8);
+                const headerH = Math.max(0, wall.height - (sill + opH));
+
+                if (sill > 0.05) {
+                  segments.push(
+                    <mesh
+                      key={`sill-${idx}`}
+                      position={[opCenter, sill / 2, 0]}
+                      castShadow
+                      receiveShadow
+                    >
+                      <boxGeometry args={[opLen, sill, thick]} />
+                      <meshStandardMaterial color={wallCol} roughness={0.8} />
+                    </mesh>
+                  );
+                }
+                if (headerH > 0.05) {
+                  segments.push(
+                    <mesh
+                      key={`hdr-${idx}`}
+                      position={[opCenter, sill + opH + headerH / 2, 0]}
+                      castShadow
+                      receiveShadow
+                    >
+                      <boxGeometry args={[opLen, headerH, thick]} />
+                      <meshStandardMaterial color={wallCol} roughness={0.8} />
+                    </mesh>
+                  );
+                }
+                if (op.type === "door") {
+                  segments.push(
+                    <group key={`door-${idx}`} position={[opCenter, 0, 0]}>
+                      <mesh position={[0, opH / 2, thick * 0.15]} castShadow>
+                        <boxGeometry args={[opLen - 0.12, opH - 0.06, 0.14]} />
+                        <meshStandardMaterial color={op.frameColor || "#5C4233"} roughness={0.55} />
+                      </mesh>
+                      <mesh position={[opLen * 0.34, opH * 0.48, thick * 0.28]}>
+                        <sphereGeometry args={[0.09, 10, 10]} />
+                        <meshStandardMaterial color="#f8be38" metalness={0.9} roughness={0.2} />
+                      </mesh>
+                    </group>
+                  );
+                } else {
+                  segments.push(
+                    <group key={`win-${idx}`} position={[opCenter, sill, 0]}>
+                      <mesh position={[0, opH / 2, 0]}>
+                        <boxGeometry args={[opLen - 0.1, opH - 0.1, 0.08]} />
+                        <meshPhysicalMaterial
+                          color="#BFD8EF"
+                          transparent
+                          opacity={0.42}
+                          roughness={0.08}
+                          metalness={0.1}
+                        />
+                      </mesh>
+                      <mesh position={[0, 0.06, 0]}>
+                        <boxGeometry args={[opLen, 0.12, thick + 0.06]} />
+                        <meshStandardMaterial color={op.frameColor || "#3D3236"} roughness={0.45} />
+                      </mesh>
+                      <mesh position={[0, opH - 0.06, 0]}>
+                        <boxGeometry args={[opLen, 0.12, thick + 0.06]} />
+                        <meshStandardMaterial color={op.frameColor || "#3D3236"} roughness={0.45} />
+                      </mesh>
+                    </group>
+                  );
+                }
+                cursor = Math.max(cursor, op.end);
+              });
+              if (cursor < len - 0.05) {
+                const segLen = len - cursor;
+                segments.push(
+                  <mesh
+                    key="seg-end"
+                    position={[cursor + segLen / 2, wall.height / 2, 0]}
+                    castShadow
+                    receiveShadow
+                  >
+                    <boxGeometry args={[segLen, wall.height, thick]} />
+                    <meshStandardMaterial color={wallCol} roughness={0.8} />
+                  </mesh>
+                );
+              }
+
+              return (
+                <group
+                  key={wall.id}
+                  position={[wall.x1, ey, wall.y1]}
+                  rotation={[0, -angle, 0]}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSelectedElement(wall.id);
+                  }}
+                >
+                  {segments}
+                </group>
+              );
+            })}
 
         <CameraController
           center={bounds.center}
@@ -911,6 +1102,19 @@ export function Scene3D({ canvasRef }: Scene3DProps) {
           className="rounded p-1 text-[#f8be38] transition hover:bg-[#f8be38]/15"
         >
           <Crosshair size={13} />
+        </button>
+        <button
+          type="button"
+          onClick={toggleCameraLocked}
+          title={cameraLocked ? "Unlock Camera View" : "Lock Camera View"}
+          aria-label={cameraLocked ? "Unlock Camera View" : "Lock Camera View"}
+          className={`flex items-center gap-1 rounded px-1.5 py-1 text-[10px] font-medium transition ${
+            cameraLocked
+              ? "bg-[#f8be38] text-[#21151B]"
+              : "text-white/60 hover:bg-white/10 hover:text-[#f8be38]"
+          }`}
+        >
+          {cameraLocked ? <Lock size={12} /> : <Unlock size={12} />}
         </button>
         <button
           type="button"
